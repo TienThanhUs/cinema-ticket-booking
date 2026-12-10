@@ -1,0 +1,10 @@
+services:
+  api:
+    environment:
+      INTEGRATION_MODULE: ./tests/fixtures/integration.js
+      ENABLE_CHECKOUT_TEST_FIXTURES: 'true'
+      RATE_LIMIT_MAX: 1000
+  notification:
+    environment:
+      INTEGRATION_MODULE: ./tests/fixtures/integration.js
+      ENABLE_CHECKOUT_TEST_FIXTURES: 'true'

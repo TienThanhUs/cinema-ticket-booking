@@ -1,90 +1,48 @@
-import crypto from 'node:crypto';
-import compression from 'compression';
-import cookieParser from 'cookie-parser';
-import cors from 'cors';
-import express from 'express';
-import rateLimit from 'express-rate-limit';
-import helmet from 'helmet';
-import pino from 'pino';
-import pinoHttp from 'pino-http';
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import cookieParser from 'cookie-parser';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
+import { createServiceApp } from '@cinema/shared/server/app';
+import { HttpError } from '@cinema/shared/server/http';
 import { env } from './config/env.js';
+import { db as defaultDb } from './database.js';
+import { mountConcessions } from './modules/concessions.js';
+import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
+import { unconfiguredBooking } from './modules/checkout-service.js';
 
-const logger = pino({
-  level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL,
-  redact: {
-    paths: ['req.headers.authorization', 'req.headers.cookie', '*.password'],
-    censor: '[REDACTED]',
-  },
-});
+function defaultIdentity(req) {
+  if (req.user) return req.user;
+  if (req.get('authorization')) throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  return null;
+}
 
-export function createApp() {
-  const app = express();
-  const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
-
-  app.set('trust proxy', 1);
-  app.use(
-    pinoHttp({
-      logger,
-      genReqId: (req, res) => {
-        const existing = req.headers['x-request-id'];
-        const id = typeof existing === 'string' && existing.trim() ? existing.trim() : crypto.randomUUID();
-        res.setHeader('x-request-id', id);
-        return id;
-      },
-    })
-  );
-  app.use(helmet());
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error('Not allowed by CORS'));
-      },
-      credentials: true,
-    })
-  );
-  app.use(compression());
-  app.use(express.json({ limit: env.BODY_LIMIT }));
-  app.use(cookieParser());
-  app.use(
-    rateLimit({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      max: env.RATE_LIMIT_MAX,
-      standardHeaders: true,
-      legacyHeaders: false,
-    })
-  );
-
-  app.get('/health', (_req, res) => {
-    res.status(200).json({ status: 'ok', service: 'api' });
+export function createApp({
+  db = defaultDb,
+  booking = unconfiguredBooking,
+  identity = defaultIdentity,
+  installAuth,
+  webhookSecret,
+  secureCookies = env.SECURE_COOKIES,
+  demo = env.PAYMENT_DEMO,
+} = {}) {
+  return createServiceApp({
+    env,
+    service: 'api',
+    db,
+    beforeJson: (app) => mountPaymentWebhook(app, { db, booking, webhookSecret }),
+    routes(app, allowedOrigins) {
+      const openapi = new URL('../../../docs/openapi.yaml', import.meta.url);
+      if (fs.existsSync(openapi)) {
+        app.use(
+          '/docs',
+          swaggerUi.serve,
+          swaggerUi.setup(YAML.parse(fs.readFileSync(openapi, 'utf8')))
+        );
+      }
+      app.use(cookieParser());
+      installAuth?.(app);
+      mountConcessions(app, { db, identity });
+      mountCheckout(app, { db, identity, booking, secureCookies, allowedOrigins, demo });
+    },
   });
-
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const openapiPath = path.resolve(__dirname, '../../../docs/openapi.yaml');
-  if (fs.existsSync(openapiPath)) {
-    const openapiDoc = YAML.parse(fs.readFileSync(openapiPath, 'utf8'));
-    app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiDoc));
-  }
-
-  app.use((_req, res) => {
-    res.status(404).json({ error: 'Not Found' });
-  });
-
-  app.use((err, req, res, _next) => {
-    const status = typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
-    if (req.log) {
-      req.log.error({ err, reqId: req.id }, 'Request error');
-    }
-    const message = status >= 500 ? 'Internal Server Error' : err.message || 'Request Error';
-    res.status(status).json({ error: message });
-  });
-
-  return app;
 }

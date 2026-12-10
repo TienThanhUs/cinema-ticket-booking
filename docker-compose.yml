@@ -1,127 +1,167 @@
+x-runtime: &runtime
+  NODE_ENV: production
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+  DATABASE_URL_FILE: /run/cinema/database-url
+  SERVICE_CONFIG_FILE: /run/cinema/services.json
+  PAYMENT_DEMO: 'true'
+
 services:
+  setup-local:
+    image: node:22-alpine
+    command: ['node', '/setup-local.mjs']
+    environment:
+      LEGACY_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - ./docker/setup-local.mjs:/setup-local.mjs:ro
+      - postgres-config:/postgres
+      - api-config:/api
+      - payment-config:/payment
+      - notification-config:/notification
+
   postgres:
     image: postgres:17-alpine
-    container_name: cinema-postgres
     restart: unless-stopped
+    depends_on:
+      setup-local:
+        condition: service_completed_successfully
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-cinema}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cinema_dev_password}
+      POSTGRES_PASSWORD_FILE: /run/cinema-db/password
       POSTGRES_DB: postgres
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - postgres-config:/run/cinema-db:ro
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-cinema} -d postgres']
-      interval: 5s
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-cinema} -d postgres']
+      interval: 3s
       timeout: 5s
-      retries: 5
-      start_period: 5s
+      retries: 15
+
+  provision-db:
+    image: postgres:17-alpine
+    entrypoint: ['sh', '/provision-roles.sh']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cinema}
+    volumes:
+      - ./docker/postgres/provision-roles.sh:/provision-roles.sh:ro
+      - postgres-config:/run/cinema-db:ro
+
+  migrate-api:
+    image: cinema-api-local
+    pull_policy: never
+    command: ['sh', '-c', 'npm run migrate && npm run seed']
+    depends_on:
+      provision-db:
+        condition: service_completed_successfully
+    environment: *runtime
+    volumes:
+      - api-config:/run/cinema:ro
+
+  migrate-payment:
+    image: cinema-payment-local
+    pull_policy: never
+    command: ['npm', 'run', 'migrate']
+    depends_on:
+      provision-db:
+        condition: service_completed_successfully
+    environment: *runtime
+    volumes:
+      - payment-config:/run/cinema:ro
 
   mailpit:
     image: axllent/mailpit:latest
-    container_name: cinema-mailpit
     restart: unless-stopped
     ports:
       - '127.0.0.1:1025:1025'
       - '127.0.0.1:8025:8025'
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 5s
+      retries: 10
 
   api:
+    image: cinema-api-local
     build:
       context: .
       dockerfile: backend/api/Dockerfile
-    container_name: cinema-api
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate-api:
+        condition: service_completed_successfully
     environment:
-      NODE_ENV: production
+      <<: *runtime
       PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_dev_password}@postgres:5432/cinema_api
-      CORS_ORIGINS: http://localhost:5173
-      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-bytes-random-secret-key}
-      SERVICE_API_KEY: ${SERVICE_API_KEY:-replace-with-service-api-key}
-      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-replace-with-webhook-secret}
+      SECURE_COOKIES: 'false'
+      TRUST_PROXY: 1
+      PAYMENT_URL: http://payment:4001
+      NOTIFICATION_URL: http://notification:4002
+      INTEGRATION_MODULE: ${API_INTEGRATION_MODULE:-}
+    volumes:
+      - api-config:/run/cinema:ro
     ports:
       - '127.0.0.1:4000:4000'
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/health || exit 1']
-      interval: 10s
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/readyz || exit 1']
+      interval: 3s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 15
 
   payment:
+    image: cinema-payment-local
     build:
       context: .
       dockerfile: backend/payment/Dockerfile
-    container_name: cinema-payment
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate-payment:
+        condition: service_completed_successfully
     environment:
-      NODE_ENV: production
+      <<: *runtime
       PORT: 4001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_dev_password}@postgres:5432/cinema_payment
-      CORS_ORIGINS: http://localhost:5173
-      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-bytes-random-secret-key}
-      SERVICE_API_KEY: ${SERVICE_API_KEY:-replace-with-service-api-key}
-      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-replace-with-webhook-secret}
-    ports:
-      - '127.0.0.1:4001:4001'
+      API_URL: http://api:4000
+    volumes:
+      - payment-config:/run/cinema:ro
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4001/health || exit 1']
-      interval: 10s
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4001/readyz || exit 1']
+      interval: 3s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 15
 
   notification:
     build:
       context: .
       dockerfile: backend/notification/Dockerfile
-    container_name: cinema-notification
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      provision-db:
+        condition: service_completed_successfully
       mailpit:
         condition: service_healthy
     environment:
-      NODE_ENV: production
+      <<: *runtime
       PORT: 4002
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_dev_password}@postgres:5432/cinema_notification
-      CORS_ORIGINS: http://localhost:5173
-      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-bytes-random-secret-key}
-      SERVICE_API_KEY: ${SERVICE_API_KEY:-replace-with-service-api-key}
-      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-replace-with-webhook-secret}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
-    ports:
-      - '127.0.0.1:4002:4002'
+      INTEGRATION_MODULE: ${NOTIFICATION_INTEGRATION_MODULE:-}
+    volumes:
+      - notification-config:/run/cinema:ro
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4002/health || exit 1']
-      interval: 10s
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4002/readyz || exit 1']
+      interval: 3s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 15
 
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-      args:
-        VITE_API_URL: http://localhost:4000
-    container_name: cinema-frontend
     restart: unless-stopped
     depends_on:
       api:
@@ -130,10 +170,13 @@ services:
       - '127.0.0.1:5173:80'
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:80/ || exit 1']
-      interval: 10s
+      interval: 3s
       timeout: 5s
-      retries: 5
-      start_period: 5s
+      retries: 15
 
 volumes:
   pgdata:
+  postgres-config:
+  api-config:
+  payment-config:
+  notification-config:

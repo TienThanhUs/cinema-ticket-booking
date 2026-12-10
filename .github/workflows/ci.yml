@@ -23,7 +23,18 @@ jobs:
         run: npm run lint
 
       - name: Run Vitest with coverage across workspaces
-        run: npm test
+        run: |
+          docker compose up -d provision-db
+          docker compose wait provision-db
+          api_password=$(docker compose exec -T postgres cat /run/cinema-db/api)
+          payment_password=$(docker compose exec -T postgres cat /run/cinema-db/payment)
+          echo "::add-mask::$api_password"
+          echo "::add-mask::$payment_password"
+          export API_TEST_DATABASE_URL="postgresql://cinema_api_app:$api_password@localhost:5432/cinema_api_test"
+          export PAYMENT_TEST_DATABASE_URL="postgresql://cinema_payment_app:$payment_password@localhost:5432/cinema_payment_test"
+          npm test
+          npm run openapi
+          git diff --exit-code -- docs/openapi.yaml
 
       - name: Lint OpenAPI specification
         run: npm run openapi:lint
@@ -33,3 +44,18 @@ jobs:
 
       - name: Validate Docker Compose config
         run: docker compose config -q
+
+      - name: Run checkout Playwright tests on Docker Compose
+        run: |
+          npx playwright install --with-deps chromium
+          docker compose -f docker-compose.yml -f docker-compose.checkout-test.yml up -d --build --wait
+          npm run test:e2e --workspace=@cinema/e2e
+
+      - name: Upload coverage and checkout evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkout-verification
+          path: |
+            backend/api/coverage/
+            e2e/test-results/

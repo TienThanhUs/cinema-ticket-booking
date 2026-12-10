@@ -1,0 +1,93 @@
+import { expect, test } from '@playwright/test';
+
+async function checkout(page, login = 'guest') {
+  const response = await page.request.post('/api/v1/_fixtures/holds', { data: { login } });
+  expect(response.ok()).toBe(true);
+  const { id } = await response.json();
+  await page.goto('/checkout?holdId=' + id);
+  await expect(page.getByRole('heading', { name: 'Đặt vé', exact: true })).toBeVisible();
+}
+
+test('guest pays, refreshes the result, looks up the ticket, and receives one email', async ({
+  page,
+  request,
+}) => {
+  await checkout(page);
+  await page.getByLabel('Số lượng Bắp rang bơ').fill('2');
+  await page.getByLabel('Họ và tên').fill('Khách vãng lai');
+  await page.getByLabel('Email').fill('guest@example.test');
+  await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
+  await page.getByRole('button', { name: 'Thanh toán giả lập' }).click();
+  await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible();
+  const code = await page.getByTestId('booking-code-result').textContent();
+  await page.reload();
+  await expect(page.getByText(code, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Tra cứu vé' }).click();
+  await page.getByLabel('Mã đặt chỗ').fill(code);
+  await page.getByRole('button', { name: 'Tra cứu' }).click();
+  await expect(page.getByRole('heading', { name: 'Vé đã xác nhận' })).toBeVisible();
+  await expect(page.getByText('g***@example.test')).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const messages = await request.get(
+          (process.env.MAILPIT_URL ?? 'http://localhost:8025') + '/api/v1/messages'
+        );
+        return (await messages.json()).messages.filter((message) => message.Subject.includes(code))
+          .length;
+      },
+      { timeout: 12_000 }
+    )
+    .toBe(1);
+});
+
+test('signed-in customer has prefilled contact and completes checkout', async ({ page }) => {
+  await checkout(page, 'customer');
+  await expect(page.getByLabel('Email')).toHaveValue('customer@example.test');
+  await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
+  await page.getByRole('button', { name: 'Thanh toán giả lập' }).click();
+  await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible();
+});
+
+test('failed simulation displays the failure and a route back to seat selection', async ({
+  page,
+}) => {
+  await checkout(page);
+  await page.getByLabel('Họ và tên').fill('Khách dùng để kiểm thử');
+  await page.getByLabel('Email').fill('failure@example.test');
+  await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
+  await page.getByRole('button', { name: 'Giả lập thất bại' }).click();
+  await expect(page.getByRole('heading', { name: 'Thanh toán thất bại' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Chọn lại ghế' })).toBeVisible();
+});
+
+test('checkout layout stays within the viewport at all three required widths', async ({
+  page,
+}, info) => {
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await checkout(page);
+    await expect(page.getByRole('heading', { name: 'Tóm tắt đặt chỗ' })).toBeVisible();
+    const layout = await page.locator('html').evaluate((element) => element.scrollWidth);
+    expect(layout).toBeLessThanOrEqual(width);
+    const file = info.outputPath('checkout-' + width + '.png');
+    await page.screenshot({ path: file, fullPage: true });
+    await info.attach('checkout-' + width, { path: file, contentType: 'image/png' });
+  }
+});
+
+test('admin creates a concession and takes it off sale', async ({ page }) => {
+  const session = await page.request.post('/api/v1/_fixtures/holds', { data: { login: 'admin' } });
+  expect(session.ok()).toBe(true);
+  await page.goto('/admin/concessions');
+  const name = 'AAA kiểm thử ' + Date.now();
+  await page.getByRole('button', { name: 'Thêm món' }).click();
+  await page.getByLabel('Tên món').fill(name);
+  await page.getByLabel('Giá (VND)').fill('25000');
+  await page.getByRole('button', { name: 'Lưu món' }).click();
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row).toContainText('Đang bán');
+  await row.getByRole('button', { name: 'Ngừng bán ' + name }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Ngừng bán' }).click();
+  await expect(row).toContainText('Ngừng bán');
+});
