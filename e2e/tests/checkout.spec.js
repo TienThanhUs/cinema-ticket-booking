@@ -27,18 +27,30 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   await page.getByRole('button', { name: 'Tra cứu' }).click();
   await expect(page.getByRole('heading', { name: 'Vé đã xác nhận' })).toBeVisible();
   await expect(page.getByText('g***@example.test')).toBeVisible();
+  let messageId;
   await expect
     .poll(
       async () => {
         const messages = await request.get(
           (process.env.MAILPIT_URL ?? 'http://localhost:8025') + '/api/v1/messages'
         );
-        return (await messages.json()).messages.filter((message) => message.Subject.includes(code))
-          .length;
+        const matches = (await messages.json()).messages.filter((message) =>
+          message.Subject.includes(code)
+        );
+        messageId = matches[0]?.ID;
+        return matches.length;
       },
       { timeout: 12_000 }
     )
     .toBe(1);
+  const message = await request.get(
+    (process.env.MAILPIT_URL ?? 'http://localhost:8025') + '/api/v1/message/' + messageId
+  );
+  const email = await message.json();
+  expect(email.Text).toContain(code);
+  expect(email.Attachments).toEqual(
+    expect.arrayContaining([expect.objectContaining({ FileName: 'ticket-qr.png' })])
+  );
 });
 
 test('signed-in customer has prefilled contact and completes checkout', async ({ page }) => {
@@ -58,7 +70,8 @@ test('failed simulation displays the failure and a route back to seat selection'
   await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
   await page.getByRole('button', { name: 'Giả lập thất bại' }).click();
   await expect(page.getByRole('heading', { name: 'Thanh toán thất bại' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Chọn lại ghế' })).toBeVisible();
+  await page.getByRole('link', { name: 'Chọn lại ghế' }).click();
+  await expect(page.getByRole('heading', { name: 'Demo đặt vé và thanh toán' })).toBeVisible();
 });
 
 test('checkout layout stays within the viewport at all three required widths', async ({
@@ -77,9 +90,8 @@ test('checkout layout stays within the viewport at all three required widths', a
 });
 
 test('admin creates a concession and takes it off sale', async ({ page }) => {
-  const session = await page.request.post('/api/v1/_fixtures/holds', { data: { login: 'admin' } });
-  expect(session.ok()).toBe(true);
-  await page.goto('/admin/concessions');
+  await page.goto('/demo/checkout');
+  await page.getByRole('button', { name: 'Mở quản trị bắp nước' }).click();
   const name = 'AAA kiểm thử ' + Date.now();
   await page.getByRole('button', { name: 'Thêm món' }).click();
   await page.getByLabel('Tên món').fill(name);
@@ -90,4 +102,24 @@ test('admin creates a concession and takes it off sale', async ({ page }) => {
   await row.getByRole('button', { name: 'Ngừng bán ' + name }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Ngừng bán' }).click();
   await expect(row).toContainText('Ngừng bán');
+});
+
+test('the browser demo starts checkout and switches from a sample account to guest', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Thử demo đặt vé' }).click();
+  await expect(page.getByRole('heading', { name: 'Demo đặt vé và thanh toán' })).toBeVisible();
+  const screenshot = info.outputPath('checkout-demo.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  await info.attach('checkout-demo', { path: screenshot, contentType: 'image/png' });
+  await page.getByRole('button', { name: 'Đặt vé với tài khoản mẫu' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('customer@example.test');
+  await page.getByLabel('Họ và tên').focus();
+  await expect(page.getByLabel('Họ và tên')).toBeFocused();
+
+  await page.goto('/demo/checkout');
+  await page.getByRole('button', { name: 'Đặt vé không cần tài khoản' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('');
+  await expect(page.getByRole('heading', { name: 'Tóm tắt đặt chỗ' })).toBeVisible();
 });

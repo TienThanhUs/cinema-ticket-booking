@@ -4,6 +4,9 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 const queryClient = new QueryClient();
 
 const router = createBrowserRouter([
+  ...(import.meta.env.VITE_CHECKOUT_DEMO === 'true'
+    ? [{ path: '/demo/checkout', lazy: () => import('./features/checkout/demo.jsx') }]
+    : []),
   { path: '/checkout', lazy: () => import('./features/checkout/checkout.jsx') },
   { path: '/checkout/:id/result', lazy: () => import('./features/checkout/result.jsx') },
   { path: '/booking-lookup', lazy: () => import('./features/checkout/lookup.jsx') },

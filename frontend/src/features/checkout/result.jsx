@@ -85,7 +85,10 @@ export function Component() {
               </div>
             )}
             {['failed', 'expired'].includes(data.status) && (
-              <Link className="underline" to="/">
+              <Link
+                className="underline"
+                to={import.meta.env.VITE_CHECKOUT_DEMO === 'true' ? '/demo/checkout' : '/'}
+              >
                 Chọn lại ghế
               </Link>
             )}

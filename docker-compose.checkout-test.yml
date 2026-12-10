@@ -1,4 +1,8 @@
 services:
+  frontend:
+    build:
+      args:
+        VITE_CHECKOUT_DEMO: 'true'
   api:
     environment:
       INTEGRATION_MODULE: ./tests/fixtures/integration.js

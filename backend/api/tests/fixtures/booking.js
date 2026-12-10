@@ -68,6 +68,9 @@ export function installFixtureRoutes(app, db) {
   if (process.env.ENABLE_CHECKOUT_TEST_FIXTURES !== 'true')
     throw new Error('Checkout test fixtures are disabled');
   app.post('/api/v1/_fixtures/holds', async (req, res) => {
+    const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/api/v1' };
+    users.delete(req.cookies?.fixture_user);
+    res.setHeader('cache-control', 'no-store');
     const login = req.body?.login;
     let owner;
     if (login === 'customer' || login === 'admin') {
@@ -81,9 +84,10 @@ export function installFixtureRoutes(app, db) {
         },
       };
       users.set(token, user);
-      res.cookie('fixture_user', token, { httpOnly: true, sameSite: 'strict', path: '/api/v1' });
+      res.cookie('fixture_user', token, cookieOptions);
       owner = { userId: user.id };
     } else {
+      res.clearCookie('fixture_user', cookieOptions);
       owner = { guestToken: getGuestSession(req, res, { create: true, secure: false }) };
     }
     const seeded = await seedHold(db, owner);

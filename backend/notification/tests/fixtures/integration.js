@@ -1,4 +1,6 @@
 import nodemailer from 'nodemailer';
+import QRCode from 'qrcode';
+import { formatDateTime } from '@cinema/shared';
 import { env } from '../../src/config/env.js';
 import { db } from '../../src/database.js';
 
@@ -28,7 +30,19 @@ export async function acceptTicket(event) {
         from: 'cinema@example.test',
         to: event.contact.email,
         subject: 'Vé xem phim ' + event.bookingCode,
-        text: 'Mã đặt chỗ của bạn: ' + event.bookingCode,
+        text: [
+          'Mã đặt chỗ của bạn: ' + event.bookingCode,
+          event.hold.movieTitle + ' · ' + event.hold.cinemaName,
+          formatDateTime(event.hold.startsAt),
+          'Ghế ' + event.hold.seats.join(', '),
+        ].join('\n'),
+        attachments: [
+          {
+            filename: 'ticket-qr.png',
+            content: await QRCode.toBuffer(event.bookingCode),
+            contentType: 'image/png',
+          },
+        ],
       });
   });
 }

@@ -47,7 +47,10 @@ npx playwright install chromium
 npm run test:e2e --workspace=@cinema/e2e
 ```
 
-Overlay kiểm thử cung cấp lượt giữ ghế, phiên đăng nhập và Mailpit bằng fixture.
+Overlay cung cấp lượt giữ ghế, phiên đăng nhập và vé có mã QR qua Mailpit bằng fixture.
+Sau khi Docker khởi động, mở `http://localhost:5173/demo/checkout` để thử guest, tài khoản mẫu hoặc quản trị bắp nước trực tiếp trên trình duyệt.
+Mở `http://localhost:8025` để xem email và tệp QR của giao dịch thành công.
+Bản Compose mặc định bỏ qua overlay và trang demo.
 Tích hợp các module nghiệp vụ thật theo [hợp đồng checkout](backend/api/src/modules/README.md) trước khi triển khai luồng của nhóm.
 
 ### Chạy trực tiếp (không dùng Docker)

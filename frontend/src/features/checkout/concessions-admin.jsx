@@ -112,6 +112,7 @@ export function Component() {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['admin-concessions', page],
+    gcTime: 0,
     retry: false,
     queryFn: ({ signal }) => apiFetch(base + '?page=' + page, { signal }),
   });
