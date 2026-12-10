@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend:
+    name: Frontend Lint & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  backend-core:
+    name: Backend Core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/core/package-lock.json
+      - run: npm ci
+
+  backend-payment:
+    name: Backend Payment
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/payment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/payment/package-lock.json
+      - run: npm ci
+
+  backend-notification:
+    name: Backend Notification
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/notification
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/notification/package-lock.json
+      - run: npm ci

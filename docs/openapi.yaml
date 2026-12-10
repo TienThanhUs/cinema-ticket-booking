@@ -1,0 +1,15 @@
+openapi: 3.0.3
+info:
+  title: Cinema Ticket Booking API
+  version: 0.1.0
+  description: OpenAPI 3.0 skeleton for cinema-ticket-booking.
+
+servers:
+  - url: http://localhost:4000
+    description: Core service
+  - url: http://localhost:4001
+    description: Payment service
+  - url: http://localhost:4002
+    description: Notification service
+
+paths: {}
