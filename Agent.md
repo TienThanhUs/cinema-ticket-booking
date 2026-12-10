@@ -4,6 +4,23 @@
 
 ---
 
+## 0. Phạm vi & Yêu cầu Nghiệp vụ (Project Scope)
+
+- **Bài toán & Quy mô**: Nền tảng đặt vé xem phim trực tuyến cho chuỗi rạp tại Việt Nam ("Cinema Ticket Booking System"), quy mô nhóm 4–5 sinh viên (~160 giờ). Hệ thống gồm 1 SPA React và 3 dịch vụ Express (`api`, `payment`, `notification`) giao tiếp qua RESTful API có đặc tả OpenAPI, chạy được bằng `docker compose up` và triển khai lên cloud với URL công khai.
+- **Chức năng bắt buộc (Core Scope)**:
+  1. **Tìm kiếm phim & suất chiếu**: Gợi ý tự động (autocomplete), lọc theo rạp, ngày, định dạng (`2D`, `3D`, `IMAX`), khung giờ.
+  2. **Chọn ghế trực quan**: Sơ đồ phòng chiếu với ghế `thường`, `VIP`, `đôi`; đồng bộ trạng thái ghế liên tục trong lúc chọn (polling).
+  3. **Đặt vé trọn vẹn**: Chọn ghế, chọn bắp nước, nhập thông tin, thanh toán qua dịch vụ thanh toán giả lập (`payment`), nhận vé điện tử có mã QR qua email (`notification`), hủy vé theo chính sách.
+  4. **Guest checkout & Tra cứu vé**: Đặt vé không cần tài khoản và tra cứu vé bằng mã đặt chỗ.
+  5. **Quản trị & Phân quyền (RBAC)**:
+     - **Admin**: Quản lý cụm rạp, phòng chiếu, phim, suất chiếu, bảng giá, đặt chỗ, người dùng.
+     - **Quản lý rạp**: Vận hành cụm rạp của mình.
+     - **Nhân viên soát vé**: Check-in khán giả.
+  6. **Thống kê**: Doanh thu, số vé bán, tỉ lệ lấp đầy theo phim, theo rạp và theo thời gian.
+- **Nhóm mở rộng (Out of Scope — không tự ý triển khai nếu không được yêu cầu)**: Cập nhật ghế thời gian thực bằng WebSocket, cổng thanh toán thật, trợ lý ảo dùng LLM, đăng nhập Google.
+
+---
+
 ## 1. Tech Stack & Ràng buộc Kiến trúc Tổng thể
 
 ### 1.1. Danh mục công nghệ bắt buộc
