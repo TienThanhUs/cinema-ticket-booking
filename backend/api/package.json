@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
+    "migrate": "knex migrate:latest --knexfile knexfile.js",
+    "migrate:rollback": "knex migrate:rollback --knexfile knexfile.js",
+    "seed": "knex seed:run --knexfile knexfile.js",
     "test": "vitest run --coverage",
     "openapi": "node src/scripts/generate-openapi.js",
     "openapi:lint": "redocly lint ../../docs/openapi.yaml"

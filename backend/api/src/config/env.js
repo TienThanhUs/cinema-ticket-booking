@@ -14,18 +14,28 @@ const envSchema = z.object({
       message: 'CORS_ORIGINS must not contain "*" when credentials are enabled',
     })
     .default('http://localhost:5173'),
+  FRONTEND_URL: z.string().url().default('http://localhost:5173'),
   JWT_SECRET: z
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters')
     .default('dev-placeholder-jwt-secret-at-least-32-bytes-long'),
+  JWT_ISSUER: z.string().min(1).default('cinema-api'),
+  JWT_AUDIENCE: z.string().min(1).default('cinema-web'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().max(900).default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(30).default(7),
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
   SERVICE_API_KEY: z.string().min(16).default('dev-placeholder-service-api-key'),
   WEBHOOK_SECRET: z.string().min(16).default('dev-placeholder-webhook-secret'),
-  BODY_LIMIT: z.string().default('1mb'),
+  NOTIFICATION_SERVICE_URL: z.string().url().optional(),
+  BODY_LIMIT: z.string().default('100kb'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
-  LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-    .default('info'),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -34,4 +44,7 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  COOKIE_SECURE: parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === 'production',
+};
