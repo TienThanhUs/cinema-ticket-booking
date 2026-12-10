@@ -1,27 +1,43 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: cinema-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-cinema}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cinema_secret}
-      POSTGRES_DB: ${POSTGRES_DB:-cinema_db}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cinema_dev_password}
+      POSTGRES_DB: postgres
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-cinema} -d ${POSTGRES_DB:-cinema_db}']
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-cinema} -d postgres']
       interval: 5s
       timeout: 5s
       retries: 5
       start_period: 5s
 
-  core:
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cinema-mailpit
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  api:
     build:
-      context: ./backend/core
-    container_name: cinema-core
+      context: .
+      dockerfile: backend/api/Dockerfile
+    container_name: cinema-api
     restart: unless-stopped
     depends_on:
       postgres:
@@ -29,11 +45,11 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_secret}@postgres:5432/${POSTGRES_DB:-cinema_db}
-      CORS_ORIGIN: http://localhost:5173
-      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-in-production-32chars}
-      PAYMENT_SERVICE_URL: http://payment:4001
-      NOTIFICATION_SERVICE_URL: http://notification:4002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_dev_password}@postgres:5432/cinema_api
+      CORS_ORIGINS: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-bytes-random-secret-key}
+      SERVICE_API_KEY: ${SERVICE_API_KEY:-replace-with-service-api-key}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-replace-with-webhook-secret}
     ports:
       - '127.0.0.1:4000:4000'
     healthcheck:
@@ -45,13 +61,21 @@ services:
 
   payment:
     build:
-      context: ./backend/payment
+      context: .
+      dockerfile: backend/payment/Dockerfile
     container_name: cinema-payment
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 4001
-      CORS_ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_dev_password}@postgres:5432/cinema_payment
+      CORS_ORIGINS: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-bytes-random-secret-key}
+      SERVICE_API_KEY: ${SERVICE_API_KEY:-replace-with-service-api-key}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-replace-with-webhook-secret}
     ports:
       - '127.0.0.1:4001:4001'
     healthcheck:
@@ -63,13 +87,25 @@ services:
 
   notification:
     build:
-      context: ./backend/notification
+      context: .
+      dockerfile: backend/notification/Dockerfile
     container_name: cinema-notification
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 4002
-      CORS_ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_dev_password}@postgres:5432/cinema_notification
+      CORS_ORIGINS: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-bytes-random-secret-key}
+      SERVICE_API_KEY: ${SERVICE_API_KEY:-replace-with-service-api-key}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-replace-with-webhook-secret}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
     ports:
       - '127.0.0.1:4002:4002'
     healthcheck:
@@ -81,17 +117,23 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
         VITE_API_URL: http://localhost:4000
-        VITE_PAYMENT_API_URL: http://localhost:4001
     container_name: cinema-frontend
     restart: unless-stopped
     depends_on:
-      core:
+      api:
         condition: service_healthy
     ports:
       - '127.0.0.1:5173:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:80/ || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
 volumes:
   pgdata:

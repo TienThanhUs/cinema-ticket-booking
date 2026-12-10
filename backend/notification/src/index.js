@@ -1,16 +1,8 @@
-import cors from 'cors';
-import express from 'express';
+import { createApp } from './app.js';
+import { env } from './config/env.js';
 
-const app = express();
-const PORT = process.env.PORT || 4002;
+const app = createApp();
 
-app.use(cors());
-app.use(express.json());
-
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'notification' });
-});
-
-app.listen(PORT, () => {
-  console.log(`notification service listening on port ${PORT}`);
+app.listen(env.PORT, () => {
+  console.log(`notification service listening on port ${env.PORT}`);
 });
