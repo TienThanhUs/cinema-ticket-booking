@@ -17,6 +17,8 @@ import { checkDbHealth } from './db/knex.js';
 import { createNotificationClient } from './lib/notificationClient.js';
 import { createAuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createUsersRepository } from './modules/users/users.repository.js';
+import { createUsersRouter } from './modules/users/users.routes.js';
 import { AppError, toProblemDetails } from './utils/errors.js';
 
 export const logger = pino({
@@ -38,10 +40,12 @@ export const logger = pino({
 
 export function createApp({
   authRepo = createAuthRepository(),
+  usersRepo = createUsersRepository(),
   notificationClient = createNotificationClient({ logger }),
   dbHealthCheck = checkDbHealth,
   authRateLimitMax = env.AUTH_RATE_LIMIT_MAX,
   globalRateLimitMax = env.RATE_LIMIT_MAX,
+  extraRoutes = null,
 } = {}) {
   const app = express();
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
@@ -134,6 +138,11 @@ export function createApp({
       authRateLimitMax,
     })
   );
+  app.use('/api/v1/users', createUsersRouter({ usersRepo }));
+
+  if (typeof extraRoutes === 'function') {
+    extraRoutes(app);
+  }
 
   // 404 handler (RFC 9457)
   app.use((req, res) => {
