@@ -1350,4 +1350,286 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
+  /api/v1/reports/overview:
+    get:
+      operationId: getReportsOverview
+      tags:
+        - Reports
+      summary: Thống kê tổng quan doanh thu, vé bán, tỉ lệ lấp đầy (Admin/Manager)
+      security: *a1
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          required: false
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - day
+              - week
+              - month
+            default: day
+          required: false
+          name: groupBy
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: movieId
+          in: query
+      responses:
+        "200":
+          description: Dữ liệu tổng quan thống kê
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      totalRevenue:
+                        type: number
+                      totalTicketsSold:
+                        type: integer
+                      totalBookings:
+                        type: integer
+                      averageOccupancyRate:
+                        type: number
+                      activeShowtimes:
+                        type: integer
+                      topMovies:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                      topCinemas:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                    required:
+                      - totalRevenue
+                      - totalTicketsSold
+                      - totalBookings
+                      - averageOccupancyRate
+                      - activeShowtimes
+                      - topMovies
+                      - topCinemas
+                required:
+                  - data
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Không có quyền truy cập hoặc vượt phạm vi cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Tham số truy vấn không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/v1/reports/revenue:
+    get:
+      operationId: getRevenueReport
+      tags:
+        - Reports
+      summary: Thống kê doanh thu theo thời gian, phim và cụm rạp (Admin/Manager)
+      security: *a1
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          required: false
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - day
+              - week
+              - month
+            default: day
+          required: false
+          name: groupBy
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: movieId
+          in: query
+      responses:
+        "200":
+          description: Chuỗi doanh thu theo thời gian và phân rã
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      series:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                      byMovie:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                      byCinema:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                    required:
+                      - series
+                      - byMovie
+                      - byCinema
+                required:
+                  - data
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Không có quyền truy cập
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Tham số truy vấn không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /api/v1/reports/occupancy:
+    get:
+      operationId: getOccupancyReport
+      tags:
+        - Reports
+      summary: Thống kê tỉ lệ lấp đầy theo cụm rạp và phim (Admin/Manager)
+      security: *a1
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          required: false
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - day
+              - week
+              - month
+            default: day
+          required: false
+          name: groupBy
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: movieId
+          in: query
+      responses:
+        "200":
+          description: Dữ liệu tỉ lệ lấp đầy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      averageOccupancyRate:
+                        type: number
+                      byCinema:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                      byMovie:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: {}
+                    required:
+                      - averageOccupancyRate
+                      - byCinema
+                      - byMovie
+                required:
+                  - data
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Không có quyền truy cập
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Tham số truy vấn không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 webhooks: {}

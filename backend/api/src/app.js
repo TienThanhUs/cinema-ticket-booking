@@ -17,6 +17,8 @@ import { checkDbHealth } from './db/knex.js';
 import { createNotificationClient } from './lib/notificationClient.js';
 import { createAuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createReportsRepository } from './modules/reports/reports.repository.js';
+import { createReportsRouter } from './modules/reports/reports.routes.js';
 import { createUsersRepository } from './modules/users/users.repository.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { AppError, toProblemDetails } from './utils/errors.js';
@@ -41,6 +43,7 @@ export const logger = pino({
 export function createApp({
   authRepo = createAuthRepository(),
   usersRepo = createUsersRepository(),
+  reportsRepo = createReportsRepository(),
   notificationClient = createNotificationClient({ logger }),
   dbHealthCheck = checkDbHealth,
   authRateLimitMax = env.AUTH_RATE_LIMIT_MAX,
@@ -139,6 +142,7 @@ export function createApp({
     })
   );
   app.use('/api/v1/users', createUsersRouter({ usersRepo }));
+  app.use('/api/v1/reports', createReportsRouter({ reportsRepo }));
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);

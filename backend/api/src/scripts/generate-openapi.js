@@ -15,6 +15,7 @@ import {
   listUsersQuerySchema,
   loginSchema,
   registerSchema,
+  reportsQuerySchema,
   resetPasswordSchema,
   updateProfileSchema,
   updateUserSchema,
@@ -428,6 +429,104 @@ registry.registerPath({
     403: problemResponse('Không có quyền quản trị viên'),
     404: problemResponse('Không tìm thấy người dùng'),
     422: problemResponse('Dữ liệu đầu vào không hợp lệ'),
+  },
+});
+
+// Reports endpoints (Admin & Manager)
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/reports/overview',
+  operationId: 'getReportsOverview',
+  tags: ['Reports'],
+  summary: 'Thống kê tổng quan doanh thu, vé bán, tỉ lệ lấp đầy (Admin/Manager)',
+  security: bearerSecurity,
+  request: {
+    query: reportsQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Dữ liệu tổng quan thống kê',
+      content: {
+        'application/json': {
+          schema: z.object({
+            data: z.object({
+              totalRevenue: z.number(),
+              totalTicketsSold: z.number().int(),
+              totalBookings: z.number().int(),
+              averageOccupancyRate: z.number(),
+              activeShowtimes: z.number().int(),
+              topMovies: z.array(z.record(z.string(), z.unknown())),
+              topCinemas: z.array(z.record(z.string(), z.unknown())),
+            }),
+          }),
+        },
+      },
+    },
+    401: problemResponse('Chưa xác thực'),
+    403: problemResponse('Không có quyền truy cập hoặc vượt phạm vi cụm rạp'),
+    422: problemResponse('Tham số truy vấn không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/reports/revenue',
+  operationId: 'getRevenueReport',
+  tags: ['Reports'],
+  summary: 'Thống kê doanh thu theo thời gian, phim và cụm rạp (Admin/Manager)',
+  security: bearerSecurity,
+  request: {
+    query: reportsQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Chuỗi doanh thu theo thời gian và phân rã',
+      content: {
+        'application/json': {
+          schema: z.object({
+            data: z.object({
+              series: z.array(z.record(z.string(), z.unknown())),
+              byMovie: z.array(z.record(z.string(), z.unknown())),
+              byCinema: z.array(z.record(z.string(), z.unknown())),
+            }),
+          }),
+        },
+      },
+    },
+    401: problemResponse('Chưa xác thực'),
+    403: problemResponse('Không có quyền truy cập'),
+    422: problemResponse('Tham số truy vấn không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/reports/occupancy',
+  operationId: 'getOccupancyReport',
+  tags: ['Reports'],
+  summary: 'Thống kê tỉ lệ lấp đầy theo cụm rạp và phim (Admin/Manager)',
+  security: bearerSecurity,
+  request: {
+    query: reportsQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Dữ liệu tỉ lệ lấp đầy',
+      content: {
+        'application/json': {
+          schema: z.object({
+            data: z.object({
+              averageOccupancyRate: z.number(),
+              byCinema: z.array(z.record(z.string(), z.unknown())),
+              byMovie: z.array(z.record(z.string(), z.unknown())),
+            }),
+          }),
+        },
+      },
+    },
+    401: problemResponse('Chưa xác thực'),
+    403: problemResponse('Không có quyền truy cập'),
+    422: problemResponse('Tham số truy vấn không hợp lệ'),
   },
 });
 
