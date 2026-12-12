@@ -2,16 +2,1372 @@ openapi: 3.1.0
 info:
   title: Cinema Ticket Booking API
   version: 0.1.0
-  description: OpenAPI 3.1 skeleton generated from zod-to-openapi registry.
+  description: Cinema booking, concessions, checkout, and internal service contracts.
 servers:
-  - url: http://localhost:4000
+  - url: /
     description: API service
-  - url: http://localhost:4001
-    description: Payment service
-  - url: http://localhost:4002
-    description: Notification service
 components:
-  schemas: {}
+  responses:
+    Problem:
+      description: Request failed
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+  securitySchemes:
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    guestSession:
+      type: apiKey
+      in: cookie
+      name: cinema_guest
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Ed25519 JWT
+    serviceApiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: x-webhook-signature
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            required:
+              - field
+              - message
+      required:
+        - type
+        - title
+        - status
   parameters: {}
-paths: {}
+paths:
+  /api/v1/concessions:
+    get:
+      operationId: listConcessions
+      summary: List active concessions
+      security: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+              - price
+            default: name
+          required: false
+          name: sort
+          in: query
+      responses:
+        "200":
+          description: Paginated concessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 100
+                        description:
+                          type: string
+                          maxLength: 500
+                          default: ""
+                        price:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000000
+                        active:
+                          type: boolean
+                          default: true
+                        id:
+                          type: string
+                          format: uuid
+                      required:
+                        - name
+                        - price
+                        - id
+                      additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: number
+                      pageSize:
+                        type: number
+                      total:
+                        type: number
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                required:
+                  - data
+                  - meta
+        "422": &a1
+          $ref: "#/components/responses/Problem"
+        "429": *a1
+  /api/v1/admin/concessions:
+    get:
+      operationId: listManagedConcessions
+      summary: List concessions for administrators
+      security: &a2
+        - userToken: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+              - price
+            default: name
+          required: false
+          name: sort
+          in: query
+      responses:
+        "200":
+          description: Paginated concessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 100
+                        description:
+                          type: string
+                          maxLength: 500
+                          default: ""
+                        price:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000000
+                        active:
+                          type: boolean
+                          default: true
+                        id:
+                          type: string
+                          format: uuid
+                      required:
+                        - name
+                        - price
+                        - id
+                      additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: number
+                      pageSize:
+                        type: number
+                      total:
+                        type: number
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                required:
+                  - data
+                  - meta
+        "401": *a1
+        "403": *a1
+        "422": *a1
+        "429": *a1
+    post:
+      operationId: createConcession
+      summary: Create a concession
+      security: *a2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  maxLength: 500
+                  default: ""
+                price:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                active:
+                  type: boolean
+                  default: true
+              required:
+                - name
+                - price
+              additionalProperties: false
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      description:
+                        type: string
+                        maxLength: 500
+                        default: ""
+                      price:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      active:
+                        type: boolean
+                        default: true
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                      - name
+                      - price
+                      - id
+                    additionalProperties: false
+                required:
+                  - data
+        "401": *a1
+        "403": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+  /api/v1/admin/concessions/{id}:
+    get:
+      operationId: getManagedConcession
+      summary: Get a concession for administrators
+      security: *a2
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      description:
+                        type: string
+                        maxLength: 500
+                        default: ""
+                      price:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      active:
+                        type: boolean
+                        default: true
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                      - name
+                      - price
+                      - id
+                    additionalProperties: false
+                required:
+                  - data
+        "401": *a1
+        "403": *a1
+        "404": *a1
+        "422": *a1
+        "429": *a1
+    put:
+      operationId: updateConcession
+      summary: Replace a concession
+      security: *a2
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  maxLength: 500
+                  default: ""
+                price:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                active:
+                  type: boolean
+                  default: true
+              required:
+                - name
+                - price
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      description:
+                        type: string
+                        maxLength: 500
+                        default: ""
+                      price:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      active:
+                        type: boolean
+                        default: true
+                      id:
+                        type: string
+                        format: uuid
+                    required:
+                      - name
+                      - price
+                      - id
+                    additionalProperties: false
+                required:
+                  - data
+        "401": *a1
+        "403": *a1
+        "404": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+    delete:
+      operationId: disableConcession
+      summary: Stop selling a concession
+      security: *a2
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Accepted without a response body
+        "401": *a1
+        "403": *a1
+        "404": *a1
+        "422": *a1
+        "429": *a1
+  /api/v1/checkout-holds/{id}:
+    get:
+      operationId: getCheckoutHold
+      summary: Get the seats and price for checkout
+      security: &a3
+        - userToken: []
+        - guestSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Hold and optional account contact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      movieTitle:
+                        type: string
+                      cinemaName:
+                        type: string
+                      startsAt:
+                        type: string
+                        format: date-time
+                      expiresAt:
+                        type: string
+                        format: date-time
+                      seats:
+                        type: array
+                        items:
+                          type: string
+                        minItems: 1
+                      ticketTotal:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                    required:
+                      - movieTitle
+                      - cinemaName
+                      - startsAt
+                      - expiresAt
+                      - seats
+                      - ticketTotal
+                  contact:
+                    type:
+                      - object
+                      - "null"
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      email:
+                        type: string
+                        maxLength: 254
+                        format: email
+                    required:
+                      - name
+                      - email
+                    additionalProperties: false
+                required:
+                  - data
+                  - contact
+        "401": *a1
+        "404": *a1
+        "422": *a1
+        "429": *a1
+        "503": *a1
+  /api/v1/checkouts:
+    post:
+      operationId: createCheckout
+      summary: Create a checkout with a server-calculated total
+      security: *a3
+      parameters:
+        - schema:
+            type: string
+            format: uri
+          required: true
+          name: origin
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                holdId:
+                  type: string
+                  format: uuid
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      concessionId:
+                        type: string
+                        format: uuid
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 20
+                    required:
+                      - concessionId
+                      - quantity
+                    additionalProperties: false
+                  maxItems: 20
+                contact:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    email:
+                      type: string
+                      maxLength: 254
+                      format: email
+                  required:
+                    - name
+                    - email
+                  additionalProperties: false
+                expectedTotal:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+              required:
+                - holdId
+                - items
+                - contact
+                - expectedTotal
+              additionalProperties: false
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - ready
+                          - pending
+                          - succeeded
+                          - failed
+                          - expired
+                      hold:
+                        type: object
+                        properties:
+                          movieTitle:
+                            type: string
+                          cinemaName:
+                            type: string
+                          startsAt:
+                            type: string
+                            format: date-time
+                          expiresAt:
+                            type: string
+                            format: date-time
+                          seats:
+                            type: array
+                            items:
+                              type: string
+                            minItems: 1
+                          ticketTotal:
+                            type: integer
+                            minimum: 0
+                            maximum: 100000000
+                        required:
+                          - movieTitle
+                          - cinemaName
+                          - startsAt
+                          - expiresAt
+                          - seats
+                          - ticketTotal
+                      total:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            price:
+                              type: integer
+                              minimum: 0
+                              maximum: 100000000
+                            quantity:
+                              type: integer
+                              exclusiveMinimum: 0
+                          required:
+                            - name
+                            - price
+                            - quantity
+                      bookingCode:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - status
+                      - hold
+                      - total
+                      - items
+                      - bookingCode
+                required:
+                  - data
+        "401": *a1
+        "403": *a1
+        "404": *a1
+        "409": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+        "503": *a1
+  /api/v1/checkouts/{id}:
+    get:
+      operationId: getCheckout
+      summary: Get checkout and payment status for its owner
+      security: *a3
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - ready
+                          - pending
+                          - succeeded
+                          - failed
+                          - expired
+                      hold:
+                        type: object
+                        properties:
+                          movieTitle:
+                            type: string
+                          cinemaName:
+                            type: string
+                          startsAt:
+                            type: string
+                            format: date-time
+                          expiresAt:
+                            type: string
+                            format: date-time
+                          seats:
+                            type: array
+                            items:
+                              type: string
+                            minItems: 1
+                          ticketTotal:
+                            type: integer
+                            minimum: 0
+                            maximum: 100000000
+                        required:
+                          - movieTitle
+                          - cinemaName
+                          - startsAt
+                          - expiresAt
+                          - seats
+                          - ticketTotal
+                      total:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            price:
+                              type: integer
+                              minimum: 0
+                              maximum: 100000000
+                            quantity:
+                              type: integer
+                              exclusiveMinimum: 0
+                          required:
+                            - name
+                            - price
+                            - quantity
+                      bookingCode:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - status
+                      - hold
+                      - total
+                      - items
+                      - bookingCode
+                required:
+                  - data
+        "401": *a1
+        "404": *a1
+        "422": *a1
+        "429": *a1
+  /api/v1/checkouts/{id}/payment:
+    post:
+      operationId: startCheckoutPayment
+      summary: Queue the simulated payment
+      security: *a3
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uri
+          required: true
+          name: origin
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                    - succeeded
+                    - failed
+              required:
+                - outcome
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - ready
+                          - pending
+                          - succeeded
+                          - failed
+                          - expired
+                      hold:
+                        type: object
+                        properties:
+                          movieTitle:
+                            type: string
+                          cinemaName:
+                            type: string
+                          startsAt:
+                            type: string
+                            format: date-time
+                          expiresAt:
+                            type: string
+                            format: date-time
+                          seats:
+                            type: array
+                            items:
+                              type: string
+                            minItems: 1
+                          ticketTotal:
+                            type: integer
+                            minimum: 0
+                            maximum: 100000000
+                        required:
+                          - movieTitle
+                          - cinemaName
+                          - startsAt
+                          - expiresAt
+                          - seats
+                          - ticketTotal
+                      total:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            price:
+                              type: integer
+                              minimum: 0
+                              maximum: 100000000
+                            quantity:
+                              type: integer
+                              exclusiveMinimum: 0
+                          required:
+                            - name
+                            - price
+                            - quantity
+                      bookingCode:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - status
+                      - hold
+                      - total
+                      - items
+                      - bookingCode
+                required:
+                  - data
+        "202":
+          description: Payment queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum:
+                          - ready
+                          - pending
+                          - succeeded
+                          - failed
+                          - expired
+                      hold:
+                        type: object
+                        properties:
+                          movieTitle:
+                            type: string
+                          cinemaName:
+                            type: string
+                          startsAt:
+                            type: string
+                            format: date-time
+                          expiresAt:
+                            type: string
+                            format: date-time
+                          seats:
+                            type: array
+                            items:
+                              type: string
+                            minItems: 1
+                          ticketTotal:
+                            type: integer
+                            minimum: 0
+                            maximum: 100000000
+                        required:
+                          - movieTitle
+                          - cinemaName
+                          - startsAt
+                          - expiresAt
+                          - seats
+                          - ticketTotal
+                      total:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                            price:
+                              type: integer
+                              minimum: 0
+                              maximum: 100000000
+                            quantity:
+                              type: integer
+                              exclusiveMinimum: 0
+                          required:
+                            - name
+                            - price
+                            - quantity
+                      bookingCode:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - status
+                      - hold
+                      - total
+                      - items
+                      - bookingCode
+                required:
+                  - data
+        "401": *a1
+        "403": *a1
+        "404": *a1
+        "409": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+        "503": *a1
+  /api/v1/bookings/lookup:
+    post:
+      operationId: lookupBooking
+      summary: Look up a ticket by booking code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{22,64}$
+              required:
+                - code
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      movieTitle:
+                        type: string
+                      cinemaName:
+                        type: string
+                      startsAt:
+                        type: string
+                        format: date-time
+                      seats:
+                        type: array
+                        items:
+                          type: string
+                        minItems: 1
+                      status:
+                        type: string
+                        enum:
+                          - confirmed
+                          - cancelled
+                      maskedEmail:
+                        type: string
+                    required:
+                      - movieTitle
+                      - cinemaName
+                      - startsAt
+                      - seats
+                      - status
+                required:
+                  - data
+        "404": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+        "503": *a1
+  /internal/v1/payments:
+    post:
+      operationId: settlePayment
+      summary: Settle a simulated payment once per attempt
+      security: &a4
+        - serviceToken: []
+          serviceApiKey: []
+      servers: &a5
+        - url: http://payment:4001
+          description: Internal payment service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                    - succeeded
+                    - failed
+                attemptId:
+                  type: string
+                  format: uuid
+                checkoutId:
+                  type: string
+                  format: uuid
+                amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                expiresAt:
+                  type: string
+                  format: date-time
+              required:
+                - outcome
+                - attemptId
+                - checkoutId
+                - amount
+                - expiresAt
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attemptId:
+                        type: string
+                        format: uuid
+                      checkoutId:
+                        type: string
+                        format: uuid
+                      amount:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      status:
+                        type: string
+                        enum:
+                          - succeeded
+                          - failed
+                          - expired
+                      settledAt:
+                        type: string
+                        format: date-time
+                    required:
+                      - attemptId
+                      - checkoutId
+                      - amount
+                      - status
+                      - settledAt
+                    additionalProperties: false
+                required:
+                  - data
+        "401": *a1
+        "409": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+        "503": *a1
+  /internal/v1/payments/{attemptId}:
+    get:
+      operationId: getPayment
+      summary: Read a payment by attempt identifier
+      security: *a4
+      servers: *a5
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attemptId
+          in: path
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      attemptId:
+                        type: string
+                        format: uuid
+                      checkoutId:
+                        type: string
+                        format: uuid
+                      amount:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      status:
+                        type: string
+                        enum:
+                          - succeeded
+                          - failed
+                          - expired
+                      settledAt:
+                        type: string
+                        format: date-time
+                    required:
+                      - attemptId
+                      - checkoutId
+                      - amount
+                      - status
+                      - settledAt
+                    additionalProperties: false
+                required:
+                  - data
+        "401": *a1
+        "404": *a1
+        "422": *a1
+        "429": *a1
+  /internal/v1/webhooks/payment:
+    post:
+      operationId: receivePaymentWebhook
+      summary: Apply a signed payment event
+      security:
+        - webhookSignature: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{10}$
+          required: true
+          name: x-webhook-timestamp
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                attemptId:
+                  type: string
+                  format: uuid
+                checkoutId:
+                  type: string
+                  format: uuid
+                amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                status:
+                  type: string
+                  enum:
+                    - succeeded
+                    - failed
+                    - expired
+                settledAt:
+                  type: string
+                  format: date-time
+                eventId:
+                  type: string
+                  format: uuid
+              required:
+                - attemptId
+                - checkoutId
+                - amount
+                - status
+                - settledAt
+                - eventId
+              additionalProperties: false
+      responses:
+        "204":
+          description: Accepted without a response body
+        "400": *a1
+        "401": *a1
+        "409": *a1
+        "413": *a1
+        "415": *a1
+        "422": *a1
+        "429": *a1
+  /internal/v1/tickets:
+    post:
+      operationId: acceptTicketDelivery
+      summary: Accept an idempotent ticket delivery request
+      security: *a4
+      servers:
+        - url: http://notification:4002
+          description: Internal notification service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                eventId:
+                  type: string
+                  format: uuid
+                checkoutId:
+                  type: string
+                  format: uuid
+                bookingCode:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{22,64}$
+                contact:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    email:
+                      type: string
+                      maxLength: 254
+                      format: email
+                  required:
+                    - name
+                    - email
+                  additionalProperties: false
+                hold:
+                  type: object
+                  properties:
+                    movieTitle:
+                      type: string
+                    cinemaName:
+                      type: string
+                    startsAt:
+                      type: string
+                      format: date-time
+                    expiresAt:
+                      type: string
+                      format: date-time
+                    seats:
+                      type: array
+                      items:
+                        type: string
+                      minItems: 1
+                    ticketTotal:
+                      type: integer
+                      minimum: 0
+                      maximum: 100000000
+                  required:
+                    - movieTitle
+                    - cinemaName
+                    - startsAt
+                    - expiresAt
+                    - seats
+                    - ticketTotal
+              required:
+                - eventId
+                - checkoutId
+                - bookingCode
+                - contact
+                - hold
+              additionalProperties: false
+      responses:
+        "202":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accepted:
+                        type: boolean
+                        enum:
+                          - true
+                    required:
+                      - accepted
+                required:
+                  - data
+        "401": *a1
+        "413": *a1
+        "422": *a1
+        "429": *a1
+        "503": *a1
 webhooks: {}

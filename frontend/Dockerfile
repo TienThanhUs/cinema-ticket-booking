@@ -13,8 +13,10 @@ RUN npm ci
 COPY shared ./shared
 COPY frontend ./frontend
 
-ARG VITE_API_URL=http://localhost:4000
+ARG VITE_API_URL=/
 ENV VITE_API_URL=$VITE_API_URL
+ARG VITE_CHECKOUT_DEMO=false
+ENV VITE_CHECKOUT_DEMO=$VITE_CHECKOUT_DEMO
 
 RUN npm run build --workspace=@cinema/frontend
 

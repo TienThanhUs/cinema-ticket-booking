@@ -1,10 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import {
+  extendZodWithOpenApi,
+  OpenAPIRegistry,
+  OpenApiGeneratorV31,
+} from '@asteasolutions/zod-to-openapi';
 import YAML from 'yaml';
+import { z } from 'zod';
 
+extendZodWithOpenApi(z);
+const { registerCheckoutOpenApi } = await import('./checkout-openapi.js');
 const registry = new OpenAPIRegistry();
+registerCheckoutOpenApi(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 const document = generator.generateDocument({
@@ -12,13 +20,9 @@ const document = generator.generateDocument({
   info: {
     title: 'Cinema Ticket Booking API',
     version: '0.1.0',
-    description: 'OpenAPI 3.1 skeleton generated from zod-to-openapi registry.',
+    description: 'Cinema booking, concessions, checkout, and internal service contracts.',
   },
-  servers: [
-    { url: 'http://localhost:4000', description: 'API service' },
-    { url: 'http://localhost:4001', description: 'Payment service' },
-    { url: 'http://localhost:4002', description: 'Notification service' },
-  ],
+  servers: [{ url: '/', description: 'API service' }],
 });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

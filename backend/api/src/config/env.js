@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { serviceFields } from '@cinema/shared/server/env-fields';
 
 const envSchema = z.object({
+  ...serviceFields,
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z
@@ -20,12 +22,10 @@ const envSchema = z.object({
     .default('dev-placeholder-jwt-secret-at-least-32-bytes-long'),
   SERVICE_API_KEY: z.string().min(16).default('dev-placeholder-service-api-key'),
   WEBHOOK_SECRET: z.string().min(16).default('dev-placeholder-webhook-secret'),
-  BODY_LIMIT: z.string().default('1mb'),
+  BODY_LIMIT: z.string().default('100kb'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
-  LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-    .default('info'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
 const parsed = envSchema.safeParse(process.env);

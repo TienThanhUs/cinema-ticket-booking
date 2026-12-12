@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { env } from './src/config/env.js';
+
+const databaseUrl = env.DATABASE_URL_FILE
+  ? readFileSync(env.DATABASE_URL_FILE, 'utf8').trim()
+  : env.DATABASE_URL;
 
 const baseConfig = {
   client: 'pg',
@@ -20,14 +25,15 @@ const baseConfig = {
 export default {
   development: {
     ...baseConfig,
-    connection: env.DATABASE_URL,
+    connection: databaseUrl,
   },
   test: {
     ...baseConfig,
-    connection: process.env.TEST_DATABASE_URL || env.DATABASE_URL.replace(/cinema_api$/, 'cinema_api_test'),
+    connection:
+      process.env.TEST_DATABASE_URL || databaseUrl.replace(/cinema_api$/, 'cinema_api_test'),
   },
   production: {
     ...baseConfig,
-    connection: env.DATABASE_URL,
+    connection: databaseUrl,
   },
 };
