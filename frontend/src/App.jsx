@@ -12,6 +12,17 @@ import {
 const CustomerLayout = lazy(() => import('@/layouts/CustomerLayout'));
 const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
 const PlaceholderPage = lazy(() => import('@/PlaceholderPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+
+const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
+const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
+const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('@/features/auth/pages/ResetPasswordPage'));
+const ProfilePage = lazy(() => import('@/features/auth/pages/ProfilePage'));
+
+const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
+const ReportsDashboardPage = lazy(() => import('@/features/reports/pages/ReportsDashboardPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -81,60 +92,23 @@ const router = createBrowserRouter([
       {
         element: <GuestOnly />,
         children: [
-          {
-            path: 'login',
-            element: withSuspense(
-              <PlaceholderPage title="Đăng nhập" description="Màn hình đăng nhập (Ngày 3)." />
-            ),
-          },
-          {
-            path: 'register',
-            element: withSuspense(
-              <PlaceholderPage title="Đăng ký tài khoản" description="Màn hình đăng ký (Ngày 3)." />
-            ),
-          },
-          {
-            path: 'forgot-password',
-            element: withSuspense(
-              <PlaceholderPage
-                title="Quên mật khẩu"
-                description="Khôi phục mật khẩu qua email (Ngày 3)."
-              />
-            ),
-          },
-          {
-            path: 'reset-password',
-            element: withSuspense(
-              <PlaceholderPage
-                title="Đặt lại mật khẩu"
-                description="Tạo mật khẩu mới bằng mã khôi phục (Ngày 3)."
-              />
-            ),
-          },
+          { path: 'login', element: withSuspense(<LoginPage />) },
+          { path: 'register', element: withSuspense(<RegisterPage />) },
+          { path: 'forgot-password', element: withSuspense(<ForgotPasswordPage />) },
+          { path: 'reset-password', element: withSuspense(<ResetPasswordPage />) },
         ],
       },
       {
         path: 'verify-email',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Xác thực email"
-            description="Kích hoạt tài khoản qua email (Ngày 3)."
-          />
-        ),
+        element: withSuspense(<VerifyEmailPage />),
       },
       {
         element: <RequireAuth />,
-        children: [
-          {
-            path: 'profile',
-            element: withSuspense(
-              <PlaceholderPage
-                title="Hồ sơ cá nhân"
-                description="Quản lý thông tin tài khoản, đổi mật khẩu và lịch sử đặt vé (Ngày 3)."
-              />
-            ),
-          },
-        ],
+        children: [{ path: 'profile', element: withSuspense(<ProfilePage />) }],
+      },
+      {
+        path: '*',
+        element: withSuspense(<NotFoundPage />),
       },
     ],
   },
@@ -150,15 +124,7 @@ const router = createBrowserRouter([
       {
         element: <RequireRole allowedRoles={['admin', 'manager']} />,
         children: [
-          {
-            path: 'reports',
-            element: withSuspense(
-              <PlaceholderPage
-                title="Thống kê doanh thu & tỉ lệ lấp đầy"
-                description="Dashboard Recharts theo phim, rạp và thời gian (Ngày 3)."
-              />
-            ),
-          },
+          { path: 'reports', element: withSuspense(<ReportsDashboardPage />) },
           {
             path: 'showtimes',
             element: withSuspense(<PlaceholderPage title="Quản lý suất chiếu" />),
@@ -176,15 +142,7 @@ const router = createBrowserRouter([
       {
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
-          {
-            path: 'users',
-            element: withSuspense(
-              <PlaceholderPage
-                title="Quản lý người dùng"
-                description="Phân quyền vai trò, gán cụm rạp và khóa/mở khóa tài khoản (Ngày 3)."
-              />
-            ),
-          },
+          { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'movies', element: withSuspense(<PlaceholderPage title="Quản lý phim" />) },
           { path: 'cinemas', element: withSuspense(<PlaceholderPage title="Quản lý cụm rạp" />) },
           { path: 'rooms', element: withSuspense(<PlaceholderPage title="Quản lý phòng chiếu" />) },
@@ -194,6 +152,10 @@ const router = createBrowserRouter([
             element: withSuspense(<PlaceholderPage title="Quản lý bắp nước" />),
           },
         ],
+      },
+      {
+        path: '*',
+        element: withSuspense(<NotFoundPage />),
       },
     ],
   },

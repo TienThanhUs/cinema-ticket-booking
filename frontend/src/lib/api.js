@@ -95,16 +95,26 @@ export async function apiFetch(path, options = {}) {
     return headers;
   };
 
-  const execute = () =>
-    fetch(url, {
-      credentials: 'include',
-      headers: buildHeaders(),
-      body:
-        body !== undefined && typeof body !== 'string' && !(body instanceof FormData)
-          ? JSON.stringify(body)
-          : body,
-      ...rest,
-    });
+  const execute = async () => {
+    try {
+      return await fetch(url, {
+        credentials: 'include',
+        headers: buildHeaders(),
+        body:
+          body !== undefined && typeof body !== 'string' && !(body instanceof FormData)
+            ? JSON.stringify(body)
+            : body,
+        ...rest,
+      });
+    } catch {
+      throw new ApiError({
+        status: 0,
+        code: 'NETWORK_ERROR',
+        title: 'Không thể kết nối máy chủ',
+        detail: 'Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối hoặc khởi động backend.',
+      });
+    }
+  };
 
   let response = await execute();
 
