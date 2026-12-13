@@ -1,3 +1,5 @@
+import { HttpError } from '@cinema/shared/server/http';
+
 export class AppError extends Error {
   constructor({
     status = 500,
@@ -65,6 +67,12 @@ export function toProblemDetails(err, req) {
     title = effectiveErr.title;
     detail = effectiveErr.detail;
     errors = effectiveErr.errors;
+  } else if (effectiveErr instanceof HttpError) {
+    status = effectiveErr.status;
+    code = `HTTP_${effectiveErr.status}`;
+    title = effectiveErr.message || 'Yêu cầu không hợp lệ';
+    detail = effectiveErr.message || title;
+    errors = effectiveErr.details;
   } else if (effectiveErr?.type === 'entity.too.large' || effectiveErr?.status === 413) {
     status = 413;
     code = 'PAYLOAD_TOO_LARGE';

@@ -25,8 +25,9 @@ import {
 } from '@cinema/shared';
 
 extendZodWithOpenApi(z);
-
+const { registerCheckoutOpenApi } = await import('./checkout-openapi.js');
 const registry = new OpenAPIRegistry();
+registerCheckoutOpenApi(registry);
 
 registry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',
@@ -35,19 +36,16 @@ registry.registerComponent('securitySchemes', 'bearerAuth', {
   description: 'Access token JWT (thời hạn 15 phút), gửi qua header Authorization: Bearer <token>.',
 });
 
-const problemDetailsSchema = registry.register(
-  'ProblemDetails',
-  z.object({
-    type: z.string(),
-    title: z.string(),
-    status: z.number().int(),
-    detail: z.string(),
-    code: z.string(),
-    instance: z.string().optional(),
-    requestId: z.string().optional(),
-    errors: z.record(z.string(), z.array(z.string())).optional(),
-  })
-);
+const problemDetailsSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string().optional(),
+  code: z.string().optional(),
+  instance: z.string().optional(),
+  requestId: z.string().optional(),
+  errors: z.record(z.string(), z.array(z.string())).optional(),
+});
 
 const messageResponseSchema = z.object({
   data: z.object({
@@ -536,17 +534,14 @@ const document = generator.generateDocument({
   info: {
     title: 'Cinema Ticket Booking API',
     version: '0.2.0',
-    description: 'Đặc tả OpenAPI 3.1 sinh tự động từ Zod schemas cho hệ thống đặt vé xem phim.',
+    description:
+      'Đặc tả OpenAPI 3.1 sinh tự động từ Zod schemas cho hệ thống đặt vé xem phim (Auth, Users, Reports, Concessions, Checkout & Internal Services).',
     license: {
       name: 'MIT',
       identifier: 'MIT',
     },
   },
-  servers: [
-    { url: 'http://localhost:4000', description: 'API service' },
-    { url: 'http://localhost:4001', description: 'Payment service' },
-    { url: 'http://localhost:4002', description: 'Notification service' },
-  ],
+  servers: [{ url: '/', description: 'API service' }],
 });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

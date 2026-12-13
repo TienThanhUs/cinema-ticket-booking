@@ -39,6 +39,13 @@ function withSuspense(node) {
 }
 
 const router = createBrowserRouter([
+  ...(import.meta.env.VITE_CHECKOUT_DEMO === 'true'
+    ? [{ path: '/demo/checkout', lazy: () => import('./features/checkout/demo.jsx') }]
+    : []),
+  { path: '/checkout', lazy: () => import('./features/checkout/checkout.jsx') },
+  { path: '/checkout/:id/result', lazy: () => import('./features/checkout/result.jsx') },
+  { path: '/booking-lookup', lazy: () => import('./features/checkout/lookup.jsx') },
+  { path: '/admin/concessions', lazy: () => import('./features/checkout/concessions-admin.jsx') },
   {
     path: '/',
     HydrateFallback: AuthLoadingFallback,
@@ -147,10 +154,6 @@ const router = createBrowserRouter([
           { path: 'cinemas', element: withSuspense(<PlaceholderPage title="Quản lý cụm rạp" />) },
           { path: 'rooms', element: withSuspense(<PlaceholderPage title="Quản lý phòng chiếu" />) },
           { path: 'pricing', element: withSuspense(<PlaceholderPage title="Quản lý bảng giá" />) },
-          {
-            path: 'concessions',
-            element: withSuspense(<PlaceholderPage title="Quản lý bắp nước" />),
-          },
         ],
       },
       {

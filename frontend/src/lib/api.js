@@ -1,12 +1,17 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const API_BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 // Access token is kept strictly in memory (never in localStorage/sessionStorage).
 let inMemoryAccessToken = null;
+let customTokenProvider = null;
 let pendingRefreshPromise = null;
 let unauthorizedHandler = null;
 
+export function setAccessTokenProvider(provider) {
+  customTokenProvider = typeof provider === 'function' ? provider : null;
+}
+
 export function getAccessToken() {
-  return inMemoryAccessToken;
+  return customTokenProvider ? customTokenProvider() : inMemoryAccessToken;
 }
 
 export function setAccessToken(token) {
@@ -27,9 +32,10 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
     this.code = code || 'REQUEST_FAILED';
-    this.title = title || 'Yêu cầu thất bại';
+    this.title = title || 'Không thể hoàn tất yêu cầu';
     this.detail = detail || this.title;
-    this.errors = errors || null;
+    this.errors = errors || undefined;
+    this.details = errors || undefined;
   }
 }
 
@@ -44,9 +50,9 @@ async function parseErrorResponse(response) {
   return new ApiError({
     status: response.status,
     code: payload?.code || `HTTP_${response.status}`,
-    title: payload?.title || payload?.error || 'Yêu cầu thất bại',
-    detail: payload?.detail || payload?.message || `Yêu cầu thất bại (mã ${response.status}).`,
-    errors: payload?.errors || null,
+    title: payload?.title || payload?.error || 'Không thể hoàn tất yêu cầu',
+    detail: payload?.detail || payload?.title || payload?.message || 'Không thể hoàn tất yêu cầu',
+    errors: payload?.errors || undefined,
   });
 }
 
@@ -83,14 +89,13 @@ export async function apiFetch(path, options = {}) {
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
 
   const buildHeaders = () => {
-    const headers = {
-      ...(body !== undefined && !(body instanceof FormData)
-        ? { 'Content-Type': 'application/json' }
-        : {}),
-      ...customHeaders,
-    };
-    if (inMemoryAccessToken && !headers.Authorization) {
-      headers.Authorization = `Bearer ${inMemoryAccessToken}`;
+    const headers = new Headers(customHeaders);
+    if (body !== undefined && !(body instanceof FormData) && !headers.has('content-type')) {
+      headers.set('content-type', 'application/json');
+    }
+    const token = getAccessToken();
+    if (token && !headers.has('authorization')) {
+      headers.set('authorization', `Bearer ${token}`);
     }
     return headers;
   };
@@ -98,20 +103,21 @@ export async function apiFetch(path, options = {}) {
   const execute = async () => {
     try {
       return await fetch(url, {
+        ...rest,
         credentials: 'include',
         headers: buildHeaders(),
         body:
           body !== undefined && typeof body !== 'string' && !(body instanceof FormData)
             ? JSON.stringify(body)
             : body,
-        ...rest,
       });
     } catch {
       throw new ApiError({
         status: 0,
         code: 'NETWORK_ERROR',
         title: 'Không thể kết nối máy chủ',
-        detail: 'Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối hoặc khởi động backend.',
+        detail:
+          'Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối hoặc khởi động backend.',
       });
     }
   };
@@ -123,7 +129,7 @@ export async function apiFetch(path, options = {}) {
     path.startsWith('/api/v1/auth/refresh') ||
     path.startsWith('/api/v1/auth/logout');
 
-  if (response.status === 401 && !skipAuthRefresh && !isAuthEndpoint) {
+  if (response.status === 401 && !skipAuthRefresh && !isAuthEndpoint && !customTokenProvider) {
     try {
       await refreshAccessToken();
       response = await execute();
@@ -139,7 +145,7 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (response.status === 204) {
-    return null;
+    return undefined;
   }
 
   return response.json();

@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -27,11 +28,21 @@ export default function PlaceholderPage({
           <CardTitle className="pt-2">Trạng thái tích hợp</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
             Khung bố cục, hệ màu tương phản cao và phân quyền định tuyến đã sẵn sàng để tích hợp nội
             dung chi tiết.
           </p>
+          <div className="flex flex-wrap gap-4 pt-1 text-sm font-medium">
+            {import.meta.env.VITE_CHECKOUT_DEMO === 'true' && (
+              <Link className="underline underline-offset-4 hover:text-neutral-600" to="/demo/checkout">
+                Thử demo đặt vé
+              </Link>
+            )}
+            <Link className="underline underline-offset-4 hover:text-neutral-600" to="/booking-lookup">
+              Tra cứu vé
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </section>

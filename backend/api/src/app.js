@@ -12,16 +12,21 @@ import pino from 'pino';
 import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
+import { HttpError } from '@cinema/shared/server/http';
 import { env } from './config/env.js';
-import { checkDbHealth } from './db/knex.js';
+import { db as defaultDb } from './database.js';
 import { createNotificationClient } from './lib/notificationClient.js';
 import { createAuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
+import { unconfiguredBooking } from './modules/checkout-service.js';
+import { mountConcessions } from './modules/concessions.js';
 import { createReportsRepository } from './modules/reports/reports.repository.js';
 import { createReportsRouter } from './modules/reports/reports.routes.js';
 import { createUsersRepository } from './modules/users/users.repository.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { AppError, toProblemDetails } from './utils/errors.js';
+import { verifyAccessToken } from './utils/jwt.js';
 
 export const logger = pino({
   level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL,
@@ -29,6 +34,9 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'req.headers["x-api-key"]',
+      'req.headers["x-webhook-signature"]',
+      'res.headers["set-cookie"]',
       '*.password',
       '*.currentPassword',
       '*.newPassword',
@@ -40,12 +48,37 @@ export const logger = pino({
   },
 });
 
+async function defaultIdentity(req) {
+  if (req.user) return req.user;
+  const authHeader = req.get('authorization');
+  if (!authHeader) return null;
+  if (!authHeader.startsWith('Bearer ')) {
+    throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  }
+  const token = authHeader.slice('Bearer '.length).trim();
+  try {
+    return await verifyAccessToken(token);
+  } catch {
+    throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  }
+}
+
 export function createApp({
-  authRepo = createAuthRepository(),
-  usersRepo = createUsersRepository(),
-  reportsRepo = createReportsRepository(),
+  db = defaultDb,
+  booking = unconfiguredBooking,
+  identity = defaultIdentity,
+  installAuth,
+  webhookSecret,
+  secureCookies = env.SECURE_COOKIES,
+  demo = env.PAYMENT_DEMO,
+  authRepo = createAuthRepository(db),
+  usersRepo = createUsersRepository(db),
+  reportsRepo = createReportsRepository(db),
   notificationClient = createNotificationClient({ logger }),
-  dbHealthCheck = checkDbHealth,
+  dbHealthCheck = async () => {
+    await db.raw('SELECT 1');
+    return true;
+  },
   authRateLimitMax = env.AUTH_RATE_LIMIT_MAX,
   globalRateLimitMax = env.RATE_LIMIT_MAX,
   extraRoutes = null,
@@ -53,10 +86,10 @@ export function createApp({
   const app = express();
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY ?? 1);
 
   // Middleware order per Agent.md §3.1:
-  // helmet -> cors -> compression -> pino-http -> body parser -> cookie-parser -> rate-limit -> routes -> 404 -> errorHandler
+  // helmet -> cors -> compression -> pino-http -> rate-limit -> raw webhook -> body parser -> cookie-parser -> routes -> 404 -> errorHandler
   app.use(helmet());
   app.use(
     cors({
@@ -80,23 +113,26 @@ export function createApp({
   app.use(
     pinoHttp({
       logger,
+      autoLogging: { ignore: (req) => ['/health', '/healthz', '/readyz'].includes(req.url) },
       genReqId: (req, res) => {
         const existing = req.headers['x-request-id'];
         const id =
-          typeof existing === 'string' && existing.trim() ? existing.trim() : crypto.randomUUID();
+          typeof existing === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(existing)
+            ? existing
+            : crypto.randomUUID();
         res.setHeader('x-request-id', id);
         return id;
       },
     })
   );
-  app.use(express.json({ limit: env.BODY_LIMIT }));
-  app.use(cookieParser());
   app.use(
     rateLimit({
       windowMs: env.RATE_LIMIT_WINDOW_MS,
       max: globalRateLimitMax,
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req) =>
+        req.path.startsWith('/internal/') || ['/health', '/healthz', '/readyz'].includes(req.path),
     })
   );
 
@@ -123,6 +159,12 @@ export function createApp({
     }
   });
 
+  // Raw-body signed payment webhook must run before express.json()
+  mountPaymentWebhook(app, { db, booking, webhookSecret });
+
+  app.use(express.json({ limit: env.BODY_LIMIT }));
+  app.use(cookieParser());
+
   // Swagger UI
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const openapiPath = path.resolve(__dirname, '../../../docs/openapi.yaml');
@@ -131,7 +173,9 @@ export function createApp({
     app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiDoc));
   }
 
-  // API v1 routes
+  installAuth?.(app);
+
+  // API v1 routes (Auth, Users, Reports, Concessions, Checkout)
   app.use(
     '/api/v1/auth',
     createAuthRouter({
@@ -143,6 +187,9 @@ export function createApp({
   );
   app.use('/api/v1/users', createUsersRouter({ usersRepo }));
   app.use('/api/v1/reports', createReportsRouter({ reportsRepo }));
+
+  mountConcessions(app, { db, identity });
+  mountCheckout(app, { db, identity, booking, secureCookies, allowedOrigins, demo });
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);

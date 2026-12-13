@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { serviceFields } from '@cinema/shared/server/env-fields';
 
 const envSchema = z.object({
+  ...serviceFields,
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z
