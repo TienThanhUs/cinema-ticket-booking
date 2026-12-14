@@ -37,6 +37,14 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  SEAT_HOLD_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(600),
+  BOOKING_PAYMENT_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  MAX_SEATS_PER_HOLD: z.coerce.number().int().min(1).max(20).default(8),
+  MAX_ACTIVE_HOLDS_PER_USER: z.coerce.number().int().min(1).max(20).default(3),
+  MAX_ACTIVE_HOLDS_PER_IP: z.coerce.number().int().min(1).max(20).default(3),
+  BOOKING_CANCEL_CUTOFF_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
+  IP_HASH_SECRET: z.string().min(16).default('dev-placeholder-ip-hash-secret'),
+  SEAT_HOLD_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

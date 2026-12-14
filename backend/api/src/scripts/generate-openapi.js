@@ -1,3 +1,4 @@
+import './extend-zod.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +27,10 @@ import {
 
 extendZodWithOpenApi(z);
 const { registerCheckoutOpenApi } = await import('./checkout-openapi.js');
+const { registerSeatBookingOpenApi } = await import('../modules/seat-booking/openapi.js');
 const registry = new OpenAPIRegistry();
 registerCheckoutOpenApi(registry);
+registerSeatBookingOpenApi(registry);
 
 registry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',

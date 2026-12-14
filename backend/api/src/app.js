@@ -19,10 +19,11 @@ import { createNotificationClient } from './lib/notificationClient.js';
 import { createAuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
-import { unconfiguredBooking } from './modules/checkout-service.js';
 import { mountConcessions } from './modules/concessions.js';
 import { createReportsRepository } from './modules/reports/reports.repository.js';
 import { createReportsRouter } from './modules/reports/reports.routes.js';
+import { createSeatBookingCheckoutAdapter } from './modules/seat-booking/checkout-adapter.js';
+import { mountSeatBooking } from './modules/seat-booking/routes.js';
 import { createUsersRepository } from './modules/users/users.repository.js';
 import { createUsersRouter } from './modules/users/users.routes.js';
 import { AppError, toProblemDetails } from './utils/errors.js';
@@ -65,7 +66,7 @@ async function defaultIdentity(req) {
 
 export function createApp({
   db = defaultDb,
-  booking = unconfiguredBooking,
+  booking,
   identity = defaultIdentity,
   installAuth,
   webhookSecret,
@@ -85,6 +86,7 @@ export function createApp({
 } = {}) {
   const app = express();
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
+  const bookingAdapter = booking ?? createSeatBookingCheckoutAdapter(db);
 
   app.set('trust proxy', env.TRUST_PROXY ?? 1);
 
@@ -106,6 +108,7 @@ export function createApp({
           })
         );
       },
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Hold-Token', 'X-Guest-Token'],
       credentials: true,
     })
   );
@@ -160,7 +163,7 @@ export function createApp({
   });
 
   // Raw-body signed payment webhook must run before express.json()
-  mountPaymentWebhook(app, { db, booking, webhookSecret });
+  mountPaymentWebhook(app, { db, booking: bookingAdapter, webhookSecret });
 
   app.use(express.json({ limit: env.BODY_LIMIT }));
   app.use(cookieParser());
@@ -189,7 +192,8 @@ export function createApp({
   app.use('/api/v1/reports', createReportsRouter({ reportsRepo }));
 
   mountConcessions(app, { db, identity });
-  mountCheckout(app, { db, identity, booking, secureCookies, allowedOrigins, demo });
+  mountCheckout(app, { db, identity, booking: bookingAdapter, secureCookies, allowedOrigins, demo });
+  mountSeatBooking(app, { db, env });
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);
