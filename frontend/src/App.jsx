@@ -11,6 +11,8 @@ const router = createBrowserRouter([
   { path: '/checkout/:id/result', lazy: () => import('./features/checkout/result.jsx') },
   { path: '/booking-lookup', lazy: () => import('./features/checkout/lookup.jsx') },
   { path: '/admin/concessions', lazy: () => import('./features/checkout/concessions-admin.jsx') },
+  { path: '/showtimes/:showtimeId/seats', lazy: () => import('./features/seat-booking/SeatSelectionPage.jsx') },
+  { path: '/bookings/:id', lazy: () => import('./features/seat-booking/BookingDetailPage.jsx') },
   {
     path: '/',
     lazy: async () => {
