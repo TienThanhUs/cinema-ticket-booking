@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { Check, Clock, Crown, Heart, X } from 'lucide-react';
 import { formatCurrency } from '@cinema/shared';
-import { cn } from '../../lib/utils.js';
+import { cn } from '@/lib/utils';
 import { SEAT_BOOKING_THEME } from './theme.js';
 
 const SEAT_TYPE_LABEL = {
@@ -141,7 +141,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-5 w-5 items-center justify-center rounded',
+              'inline-flex h-5 w-5 items-center justify-center rounded-none',
               SEAT_BOOKING_THEME.seat.standard
             )}
           />
@@ -150,7 +150,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-5 w-5 items-center justify-center rounded',
+              'inline-flex h-5 w-5 items-center justify-center rounded-none',
               SEAT_BOOKING_THEME.seat.vip
             )}
           >
@@ -161,7 +161,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-5 w-8 items-center justify-center rounded',
+              'inline-flex h-5 w-8 items-center justify-center rounded-none',
               SEAT_BOOKING_THEME.seat.couple
             )}
           >
@@ -172,7 +172,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-5 w-5 items-center justify-center rounded',
+              'inline-flex h-5 w-5 items-center justify-center rounded-none',
               SEAT_BOOKING_THEME.seat.selected
             )}
           >
@@ -183,7 +183,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-5 w-5 items-center justify-center rounded',
+              'inline-flex h-5 w-5 items-center justify-center rounded-none',
               SEAT_BOOKING_THEME.seat.held
             )}
           >
@@ -194,7 +194,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
         <span className="inline-flex items-center gap-1.5">
           <span
             className={cn(
-              'inline-flex h-5 w-5 items-center justify-center rounded',
+              'inline-flex h-5 w-5 items-center justify-center rounded-none',
               SEAT_BOOKING_THEME.seat.booked
             )}
           >
@@ -207,7 +207,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
       {/* Seat grid: horizontal scroll ONLY inside this frame, sticky row labels on left */}
       <div
         className={cn(
-          SEAT_BOOKING_THEME.surfaceSubtle,
+          SEAT_BOOKING_THEME.surfaceGrid,
           'w-full max-w-full overflow-x-auto p-3 sm:p-4'
         )}
       >
@@ -217,7 +217,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
             <div className={SEAT_BOOKING_THEME.screenBar} />
             <p
               className={cn(
-                'mt-1.5 text-xs font-semibold tracking-widest uppercase',
+                'mt-1.5 text-xs font-bold tracking-[0.2em] uppercase',
                 SEAT_BOOKING_THEME.textMuted
               )}
             >
@@ -253,7 +253,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
                         onClick={() => onToggleSeat(item.toggleSeat)}
                         onKeyDown={(e) => handleKeyDown(e, rowIndex, colIndex)}
                         className={cn(
-                          'inline-flex min-h-11 items-center justify-center rounded-md px-2 text-xs font-semibold transition-colors cursor-pointer',
+                          'inline-flex min-h-11 items-center justify-center rounded-none px-2 text-xs font-semibold transition-colors cursor-pointer',
                           SEAT_BOOKING_THEME.focusRing,
                           item.isCouple ? 'min-w-24' : 'min-w-11',
                           getSeatStyles({ seatType: item.seatType, displayState })

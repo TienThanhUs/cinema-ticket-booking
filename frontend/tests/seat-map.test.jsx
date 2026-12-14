@@ -162,9 +162,11 @@ describe('SeatMap & SeatSelectionPage', () => {
     );
 
     const hPair = await screen.findByRole('gridcell', { name: /Ghế H1-H2, Ghế đôi, .*Trống/ });
+    expect(screen.queryByText(/Thời gian giữ ghế:/)).not.toBeInTheDocument();
 
     fireEvent.click(hPair);
     expect(hPair).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/Thời gian giữ ghế:/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0]);
     expect(await screen.findByText(/Đã giữ ghế thành công/)).toBeVisible();
@@ -226,12 +228,13 @@ describe('SeatMap & SeatSelectionPage', () => {
     expect(
       screen.getByText('Thời gian giữ ghế đã hết hạn. Vui lòng chọn lại ghế.')
     ).toBeInTheDocument();
-    const expiredDialog = screen.getByRole('alertdialog');
+    const expiredDialog = screen.getByRole('dialog');
     expect(expiredDialog).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByText('Hết thời gian giữ ghế')).toBeVisible();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Chọn lại ghế' }));
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('switches HoldCountdown to warning state under 60 seconds', () => {

@@ -20,7 +20,7 @@ function Menu({ items }) {
       {items.map((item) => (
         <li
           key={item.id}
-          className="flex items-center justify-between gap-4 border-b border-slate-200 pb-3"
+          className="flex items-center justify-between gap-4 border-b border-border pb-3"
         >
           <div>
             <p className="font-medium">{item.name}</p>
@@ -35,7 +35,8 @@ function Menu({ items }) {
               'aria-label': 'Số lượng ' + item.name,
               min: 0,
               max: 20,
-              className: 'min-h-11 w-20 rounded-md border border-slate-400 px-2',
+              className:
+                'min-h-11 w-20 rounded-none border border-input bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               value: quantities[item.id] ?? 0,
               onChange: (event) =>
                 dispatch({ type: 'quantity', id: item.id, quantity: event.target.value }),
@@ -144,11 +145,11 @@ function CheckoutForm({ holdId, hold, buyer, menu, reload }) {
         <p>Hạn giữ ghế {formatDateTime(hold.expiresAt)}</p>
         <p>Tiền vé {formatCurrency(hold.ticketTotal)}</p>
         <p>Bắp nước {formatCurrency(total - hold.ticketTotal)}</p>
-        <p className="border-t border-slate-200 pt-3 font-semibold" aria-live="polite">
+        <p className="border-t border-border pt-3 font-bold tabular-nums" aria-live="polite">
           Tổng tiền {formatCurrency(total)}
         </p>
         {errors.root?.server && (
-          <p role="alert" className="text-red-800">
+          <p role="alert" className="text-sm text-destructive">
             {errors.root.server.message}
           </p>
         )}

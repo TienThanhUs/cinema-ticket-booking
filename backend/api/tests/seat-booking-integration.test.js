@@ -31,7 +31,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
     db = knex({ ...knexConfig.test, connection: testDbUrl });
     await db.migrate.latest();
     await db.seed.run();
-    app = createApp({ db });
+    app = createApp({ db, holdRateLimitMax: 200 });
   });
 
   afterAll(async () => {
@@ -685,6 +685,51 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
 
       const cleaned = await cleanupExpiredRecords(db);
       expect(cleaned.expiredHoldIds).toContain(hold2.body.data.holdId);
+    });
+
+    it('reserveForPayment extends expires_at by BOOKING_PAYMENT_TTL_SECONDS and preserves non-expired payment holds during cleanup', async () => {
+      const e1 = seatsByCode.get('E1').id;
+      const e2 = seatsByCode.get('E2').id;
+      const userJwt = await signUserJwt('extend-payment-user');
+
+      const holdRes = await request(app)
+        .post('/api/v1/seat-holds')
+        .set('authorization', `Bearer ${userJwt}`)
+        .send({ showtimeId: SHOWTIME_ID, seatIds: [e1, e2] });
+      expect(holdRes.status).toBe(201);
+      const holdId = holdRes.body.data.holdId;
+
+      // Shorten hold expires_at to 10s from now before starting payment
+      const shortExpiry = new Date(Date.now() + 10_000);
+      await db('seat_holds').where('id', holdId).update({ expires_at: shortExpiry });
+
+      const { createSeatBookingCheckoutAdapter } = await import(
+        '../src/modules/seat-booking/checkout-adapter.js'
+      );
+      const adapter = createSeatBookingCheckoutAdapter(db, {
+        paymentTtlSeconds: env.BOOKING_PAYMENT_TTL_SECONDS,
+      });
+
+      const checkoutId = randomUUID();
+      await db.transaction(async (trx) => {
+        await adapter.reserveForPayment(trx, {
+          holdId,
+          checkoutId,
+          userId: 'extend-payment-user',
+        });
+      });
+
+      const updatedHold = await db('seat_holds').where('id', holdId).first();
+      expect(updatedHold.status).toBe('payment');
+      expect(new Date(updatedHold.expires_at).getTime()).toBeGreaterThan(
+        shortExpiry.getTime() + (env.BOOKING_PAYMENT_TTL_SECONDS - 30) * 1000
+      );
+
+      // Non-expired 'payment' hold is NOT released by cleanupExpiredRecords
+      const notExpiredCleanup = await cleanupExpiredRecords(db);
+      expect(notExpiredCleanup.expiredHoldIds).not.toContain(holdId);
+      const stillPayment = await db('seat_holds').where('id', holdId).first();
+      expect(stillPayment.status).toBe('payment');
     });
   });
 });

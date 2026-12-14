@@ -1,6 +1,6 @@
 import { formatCurrency } from '@cinema/shared';
-import { Button } from '../../components/ui/checkout-controls.jsx';
-import { cn } from '../../lib/utils.js';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { HoldCountdown } from './HoldCountdown.jsx';
 import { SEAT_BOOKING_THEME } from './theme.js';
 
@@ -38,7 +38,14 @@ export function SeatSummary({
     <>
       {/* Desktop (>= 768px) sticky right column */}
       <section aria-label="Tóm tắt đặt ghế" className={SEAT_BOOKING_THEME.stickyDesktopSummary}>
-        <h2 className={cn('text-lg font-semibold', SEAT_BOOKING_THEME.textPrimary)}>Tóm tắt</h2>
+        <h2
+          className={cn(
+            'text-lg font-bold uppercase tracking-tight',
+            SEAT_BOOKING_THEME.textPrimary
+          )}
+        >
+          Tóm tắt
+        </h2>
 
         {hold && <HoldCountdown expiresAt={hold.expiresAt} onExpire={onHoldExpire} />}
 
@@ -61,7 +68,7 @@ export function SeatSummary({
 
         <div
           className={cn(
-            'flex items-baseline justify-between gap-3 border-t pt-3 text-base font-semibold',
+            'flex items-baseline justify-between gap-3 border-t pt-3 text-base font-bold tabular-nums',
             SEAT_BOOKING_THEME.divider,
             SEAT_BOOKING_THEME.textPrimary
           )}
@@ -72,25 +79,27 @@ export function SeatSummary({
 
         <div className="grid gap-2">
           {!hold ? (
-            <Button onClick={onHoldSeats} disabled={selectedSeats.length === 0 || holdPending}>
+            <Button
+              size="lg"
+              onClick={onHoldSeats}
+              disabled={selectedSeats.length === 0 || holdPending}
+            >
               {holdPending ? 'Đang giữ ghế...' : 'Giữ ghế'}
             </Button>
           ) : (
             <>
-              <Button onClick={onProceedCheckout}>Tiếp tục thanh toán</Button>
+              <Button size="lg" onClick={onProceedCheckout}>
+                Tiếp tục thanh toán
+              </Button>
               <div className="grid grid-cols-2 gap-2">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   onClick={onUpdateHold}
                   disabled={selectedSeats.length === 0 || holdPending}
                 >
                   {holdPending ? 'Đang cập nhật...' : 'Cập nhật ghế'}
                 </Button>
-                <Button
-                  variant="secondary"
-                  onClick={onRequestRelease}
-                  disabled={releasePending}
-                >
+                <Button variant="outline" onClick={onRequestRelease} disabled={releasePending}>
                   {releasePending ? 'Đang nhả...' : 'Nhả ghế'}
                 </Button>
               </div>
@@ -99,19 +108,19 @@ export function SeatSummary({
         </div>
       </section>
 
-      {/* Mobile (< 768px) fixed bottom summary bar */}
+      {/* Mobile (< 768px) fixed bottom summary bar above CustomerLayout bottom nav */}
       <div aria-label="Thanh tóm tắt đặt ghế" className={SEAT_BOOKING_THEME.stickyMobileBar}>
-        <div className="mx-auto grid max-w-6xl gap-2">
+        <div className="mx-auto grid max-w-7xl gap-2">
           {hold && <HoldCountdown expiresAt={hold.expiresAt} onExpire={onHoldExpire} />}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className={cn('truncate text-xs', SEAT_BOOKING_THEME.textMuted)}>
                 Ghế ({seatCount}):{' '}
-                <span className={cn('font-medium', SEAT_BOOKING_THEME.textPrimary)}>
+                <span className={cn('font-semibold', SEAT_BOOKING_THEME.textPrimary)}>
                   {seatCodesText}
                 </span>
               </p>
-              <p className={cn('text-base font-bold', SEAT_BOOKING_THEME.textPrimary)}>
+              <p className={cn('text-base font-bold tabular-nums', SEAT_BOOKING_THEME.textPrimary)}>
                 Tổng: {formatCurrency(totalAmount)}
               </p>
             </div>
@@ -122,11 +131,7 @@ export function SeatSummary({
                 </Button>
               ) : (
                 <>
-                  <Button
-                    variant="secondary"
-                    onClick={onRequestRelease}
-                    disabled={releasePending}
-                  >
+                  <Button variant="outline" onClick={onRequestRelease} disabled={releasePending}>
                     Nhả ghế
                   </Button>
                   <Button onClick={onProceedCheckout}>Tiếp tục</Button>

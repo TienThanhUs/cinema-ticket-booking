@@ -82,11 +82,16 @@ export function createApp({
   },
   authRateLimitMax = env.AUTH_RATE_LIMIT_MAX,
   globalRateLimitMax = env.RATE_LIMIT_MAX,
+  holdRateLimitMax = env.SEAT_HOLD_RATE_LIMIT_MAX,
   extraRoutes = null,
 } = {}) {
   const app = express();
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
-  const bookingAdapter = booking ?? createSeatBookingCheckoutAdapter(db);
+  const bookingAdapter =
+    booking ??
+    createSeatBookingCheckoutAdapter(db, {
+      paymentTtlSeconds: env.BOOKING_PAYMENT_TTL_SECONDS,
+    });
 
   app.set('trust proxy', env.TRUST_PROXY ?? 1);
 
@@ -193,7 +198,7 @@ export function createApp({
 
   mountConcessions(app, { db, identity });
   mountCheckout(app, { db, identity, booking: bookingAdapter, secureCookies, allowedOrigins, demo });
-  mountSeatBooking(app, { db, env });
+  mountSeatBooking(app, { db, env, holdRateLimitMax });
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);

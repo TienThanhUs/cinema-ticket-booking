@@ -21,6 +21,19 @@ const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswo
 const ResetPasswordPage = lazy(() => import('@/features/auth/pages/ResetPasswordPage'));
 const ProfilePage = lazy(() => import('@/features/auth/pages/ProfilePage'));
 
+const CheckoutPage = lazy(() =>
+  import('./features/checkout/checkout.jsx').then((m) => ({ default: m.Component }))
+);
+const CheckoutResultPage = lazy(() =>
+  import('./features/checkout/result.jsx').then((m) => ({ default: m.Component }))
+);
+const BookingLookupPage = lazy(() =>
+  import('./features/checkout/lookup.jsx').then((m) => ({ default: m.Component }))
+);
+
+const SeatSelectionPage = lazy(() => import('@/features/seat-booking/SeatSelectionPage'));
+const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDetailPage'));
+
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
 const ReportsDashboardPage = lazy(() => import('@/features/reports/pages/ReportsDashboardPage'));
 
@@ -42,17 +55,32 @@ const router = createBrowserRouter([
   ...(import.meta.env.VITE_CHECKOUT_DEMO === 'true'
     ? [{ path: '/demo/checkout', lazy: () => import('./features/checkout/demo.jsx') }]
     : []),
-  { path: '/checkout', lazy: () => import('./features/checkout/checkout.jsx') },
-  { path: '/checkout/:id/result', lazy: () => import('./features/checkout/result.jsx') },
-  { path: '/booking-lookup', lazy: () => import('./features/checkout/lookup.jsx') },
   { path: '/admin/concessions', lazy: () => import('./features/checkout/concessions-admin.jsx') },
-  { path: '/showtimes/:showtimeId/seats', lazy: () => import('./features/seat-booking/SeatSelectionPage.jsx') },
-  { path: '/bookings/:id', lazy: () => import('./features/seat-booking/BookingDetailPage.jsx') },
   {
     path: '/',
     HydrateFallback: AuthLoadingFallback,
     element: withSuspense(<CustomerLayout />),
     children: [
+      {
+        path: 'checkout',
+        element: withSuspense(<CheckoutPage />),
+      },
+      {
+        path: 'checkout/:id/result',
+        element: withSuspense(<CheckoutResultPage />),
+      },
+      {
+        path: 'booking-lookup',
+        element: withSuspense(<BookingLookupPage />),
+      },
+      {
+        path: 'showtimes/:showtimeId/seats',
+        element: withSuspense(<SeatSelectionPage />),
+      },
+      {
+        path: 'bookings/:id',
+        element: withSuspense(<BookingDetailPage />),
+      },
       {
         index: true,
         element: withSuspense(

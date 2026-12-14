@@ -14,7 +14,7 @@ function isHoldOwner(hold, { userId, guestToken }) {
   return false;
 }
 
-export function createSeatBookingCheckoutAdapter(defaultDb) {
+export function createSeatBookingCheckoutAdapter(defaultDb, { paymentTtlSeconds = 900 } = {}) {
   return {
     async inspectHold(trxOrDb = defaultDb, { holdId, userId, guestToken }) {
       const hold = await trxOrDb('seat_holds').where('id', holdId).first();
@@ -68,9 +68,14 @@ export function createSeatBookingCheckoutAdapter(defaultDb) {
         throw new HttpError(409, 'Ghế không còn khả dụng');
       }
 
+      const extendedExpiresAt = new Date(
+        Math.max(new Date(freshHold.expires_at).getTime(), now.getTime() + paymentTtlSeconds * 1000)
+      );
+
       await trx('seat_holds').where('id', holdId).update({
         status: 'payment',
         checkout_id: checkoutId,
+        expires_at: extendedExpiresAt,
         updated_at: now,
       });
     },

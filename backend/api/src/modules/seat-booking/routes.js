@@ -22,7 +22,10 @@ const showtimeParamSchema = z.object({ showtimeId: z.uuid('showtimeId không h�
 const holdParamSchema = z.object({ holdId: z.uuid('holdId không hợp lệ') });
 const bookingParamSchema = z.object({ id: z.uuid('bookingId không hợp lệ') });
 
-export function mountSeatBooking(app, { db, env, serviceAuthMiddleware }) {
+export function mountSeatBooking(
+  app,
+  { db, env, serviceAuthMiddleware, holdRateLimitMax = env.SEAT_HOLD_RATE_LIMIT_MAX }
+) {
   const config = {
     seatHoldTtlSeconds: env.SEAT_HOLD_TTL_SECONDS,
     bookingPaymentTtlSeconds: env.BOOKING_PAYMENT_TTL_SECONDS,
@@ -37,7 +40,7 @@ export function mountSeatBooking(app, { db, env, serviceAuthMiddleware }) {
 
   const holdLimiter = rateLimit({
     windowMs: env.RATE_LIMIT_WINDOW_MS,
-    limit: env.SEAT_HOLD_RATE_LIMIT_MAX,
+    limit: holdRateLimitMax,
     standardHeaders: true,
     legacyHeaders: false,
     handler: () => {

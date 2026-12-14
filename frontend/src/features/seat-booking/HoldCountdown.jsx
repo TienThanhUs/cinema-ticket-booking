@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Clock } from 'lucide-react';
-import { cn } from '../../lib/utils.js';
+import { cn } from '@/lib/utils';
 import { SEAT_BOOKING_THEME } from './theme.js';
 
 function getRemainingSeconds(expiresAt) {
@@ -31,7 +31,7 @@ export function HoldCountdown({ expiresAt, onExpire }) {
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium',
+        'inline-flex items-center gap-2 rounded-none border px-3 py-2 text-sm font-medium tabular-nums',
         isWarning ? SEAT_BOOKING_THEME.countdownWarning : SEAT_BOOKING_THEME.countdownNormal
       )}
       aria-live="polite"
