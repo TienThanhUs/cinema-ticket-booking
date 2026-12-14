@@ -16,7 +16,7 @@ export const SEAT_BOOKING_THEME = {
     'sticky left-0 z-10 w-6 shrink-0 bg-background py-1 text-center text-xs font-bold text-foreground',
 
   stickyMobileBar:
-    'fixed inset-x-0 bottom-14 z-30 border-t border-border bg-background/95 p-4 backdrop-blur md:hidden',
+    'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 p-4 backdrop-blur md:hidden',
   stickyDesktopSummary:
     'hidden md:sticky md:top-24 md:grid md:gap-4 md:rounded-none md:border md:border-border md:bg-card md:p-6',
 
@@ -25,7 +25,7 @@ export const SEAT_BOOKING_THEME = {
     vip: 'border-2 border-foreground bg-background text-foreground hover:bg-muted',
     couple: 'border-2 border-foreground/70 bg-background text-foreground hover:bg-muted',
     selected: 'border-2 border-primary bg-primary text-primary-foreground hover:bg-neutral-800',
-    held: 'border border-dashed border-foreground/40 bg-muted text-muted-foreground cursor-not-allowed',
+    held: 'border border-foreground/50 bg-[#FADC65] text-black cursor-not-allowed',
     booked: 'border border-border bg-muted text-muted-foreground cursor-not-allowed',
   },
 

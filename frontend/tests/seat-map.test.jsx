@@ -111,6 +111,9 @@ describe('SeatMap & SeatSelectionPage', () => {
     render(<SeatMap seats={sampleSeats} selectedIds={['seat-a1']} onToggleSeat={onToggle} />);
 
     expect(screen.getByLabelText('Chú thích loại ghế và trạng thái')).toBeInTheDocument();
+    expect(screen.getByText(/75\.000/)).toBeInTheDocument();
+    expect(screen.getByText(/95\.000/)).toBeInTheDocument();
+    expect(screen.getByText(/220\.000/)).toBeInTheDocument();
     const a1 = screen.getByRole('gridcell', { name: /Ghế A1, Ghế thường, .*Đang chọn/ });
     const a2 = screen.getByRole('gridcell', { name: /Ghế A2, Ghế thường, .*Đang giữ/ });
     const e1 = screen.getByRole('gridcell', { name: /Ghế E1, Ghế VIP, .*Đã đặt/ });
@@ -172,9 +175,10 @@ describe('SeatMap & SeatSelectionPage', () => {
     expect(await screen.findByText(/Đã giữ ghế thành công/)).toBeVisible();
     expect(screen.getAllByText(/Thời gian giữ ghế:/).length).toBeGreaterThanOrEqual(1);
 
-    // Deselect couple pair
+    // Deselect couple pair -> shows unsaved changes notice while hold is active
     fireEvent.click(hPair);
     expect(hPair).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByText(/Lựa chọn ghế đã thay đổi/).length).toBeGreaterThanOrEqual(1);
   });
 
   it('handles hold expiration countdown and clears active hold', async () => {
@@ -231,6 +235,7 @@ describe('SeatMap & SeatSelectionPage', () => {
     const expiredDialog = screen.getByRole('dialog');
     expect(expiredDialog).toBeInTheDocument();
     expect(screen.getByText('Hết thời gian giữ ghế')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Đóng hộp thoại' })).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Chọn lại ghế' }));

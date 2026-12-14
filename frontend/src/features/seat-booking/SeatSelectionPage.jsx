@@ -8,7 +8,7 @@ import { createBookingInput, formatDateTime } from '@cinema/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogDescription,
@@ -200,6 +200,16 @@ export function SeatSelectionPage() {
 
   const displayedTotal = selectedSeats.length > 0 ? selectedTotal : hold?.totalAmount ?? 0;
 
+  const hasUnsavedChanges = useMemo(() => {
+    if (!hold) return false;
+    const heldIds = (hold.seats ?? []).map((s) => s.id).sort();
+    const currentIds = [...selectedIds].sort();
+    return (
+      heldIds.length !== currentIds.length ||
+      heldIds.some((id, idx) => id !== currentIds[idx])
+    );
+  }, [hold, selectedIds]);
+
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-[3px] border-foreground pb-3">
@@ -262,7 +272,7 @@ export function SeatSelectionPage() {
       )}
 
       {seatMapQuery.isSuccess && seats.length > 0 && (
-        <div className="grid min-w-0 gap-6 pb-40 md:grid-cols-[minmax(0,1fr)_22rem] md:pb-0">
+        <div className="grid min-w-0 gap-6 pb-32 md:grid-cols-[minmax(0,1fr)_22rem] md:pb-0">
           {/* 1. Showtime info + 2. Seat map */}
           <div className="grid min-w-0 gap-6">
             {showtime && (
@@ -314,6 +324,7 @@ export function SeatSelectionPage() {
               selectedSeats={selectedSeats}
               hold={hold}
               totalAmount={displayedTotal}
+              hasUnsavedChanges={hasUnsavedChanges}
               onHoldSeats={() => holdMutation.mutate()}
               onProceedCheckout={() => navigate(`/checkout?holdId=${hold.holdId}`)}
               onUpdateHold={() => holdMutation.mutate()}
@@ -324,14 +335,11 @@ export function SeatSelectionPage() {
             />
 
             {hold && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Đặt chỗ nhanh</CardTitle>
-                  <p className={cn('text-xs', SEAT_BOOKING_THEME.textMuted)}>
-                    Nhập thông tin liên hệ để giữ đơn trực tiếp không qua bắp nước.
-                  </p>
-                </CardHeader>
-                <CardContent>
+              <details className="border border-border bg-card">
+                <summary className="cursor-pointer px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground">
+                  Hoặc đặt chỗ trực tiếp (không chọn bắp nước)
+                </summary>
+                <div className="border-t border-border p-4">
                   <form
                     noValidate
                     onSubmit={handleSubmit((values) => bookingMutation.mutate(values))}
@@ -394,8 +402,8 @@ export function SeatSelectionPage() {
                       {bookingMutation.isPending ? 'Đang tạo đơn...' : 'Xác nhận đặt chỗ'}
                     </Button>
                   </form>
-                </CardContent>
-              </Card>
+                </div>
+              </details>
             )}
           </aside>
         </div>
@@ -427,7 +435,7 @@ export function SeatSelectionPage() {
         </DialogFooter>
       </Dialog>
 
-      <Dialog open={expiredDialogOpen} onOpenChange={() => {}}>
+      <Dialog open={expiredDialogOpen} onOpenChange={() => {}} hideCloseButton>
         <DialogHeader>
           <DialogTitle>Hết thời gian giữ ghế</DialogTitle>
           <DialogDescription>

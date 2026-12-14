@@ -14,6 +14,7 @@ export function SeatSummary({
   selectedSeats,
   hold,
   totalAmount,
+  hasUnsavedChanges = false,
   onHoldSeats,
   onProceedCheckout,
   onUpdateHold,
@@ -48,6 +49,12 @@ export function SeatSummary({
         </h2>
 
         {hold && <HoldCountdown expiresAt={hold.expiresAt} onExpire={onHoldExpire} />}
+
+        {hold && hasUnsavedChanges && (
+          <p className="border border-foreground/40 bg-[#FADC65] px-3 py-2 text-xs font-medium text-black">
+            Lựa chọn ghế đã thay đổi — bấm <strong>Cập nhật ghế</strong> để giữ ghế mới.
+          </p>
+        )}
 
         <div className="grid gap-2 text-sm">
           <p className={SEAT_BOOKING_THEME.textMuted}>Ghế đã chọn ({seatCount}):</p>
@@ -112,6 +119,17 @@ export function SeatSummary({
       <div aria-label="Thanh tóm tắt đặt ghế" className={SEAT_BOOKING_THEME.stickyMobileBar}>
         <div className="mx-auto grid max-w-7xl gap-2">
           {hold && <HoldCountdown expiresAt={hold.expiresAt} onExpire={onHoldExpire} />}
+          {hold && hasUnsavedChanges && (
+            <p className="text-xs font-medium text-foreground">
+              Đã đổi ghế — bấm Cập nhật để lưu lượt giữ mới.
+            </p>
+          )}
+
+        {hold && hasUnsavedChanges && (
+          <p className="border border-foreground/40 bg-[#FADC65] px-3 py-2 text-xs font-medium text-black">
+            Lựa chọn ghế đã thay đổi — bấm <strong>Cập nhật ghế</strong> để giữ ghế mới.
+          </p>
+        )}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className={cn('truncate text-xs', SEAT_BOOKING_THEME.textMuted)}>

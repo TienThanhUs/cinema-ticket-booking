@@ -1,8 +1,23 @@
 import { Link } from 'react-router';
-import { ArrowRight, Ticket } from 'lucide-react';
+import { ArrowRight, Film, Ticket } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
+const FEATURED_SHOWTIMES = [
+  {
+    id: '11111111-1111-4111-8111-111111111101',
+    title: 'Đào, Phở và Piano (IMAX)',
+    cinema: 'CGV Vincom Đồng Khởi · Phòng IMAX 01',
+    rating: { label: 'T13', variant: 'ratingT13' },
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111102',
+    title: 'Mai (2D Phụ đề)',
+    cinema: 'CGV Sư Vạn Hạnh · Phòng 03',
+    rating: { label: 'T18', variant: 'ratingT18' },
+  },
+];
 
 export default function PlaceholderPage({
   title = 'Cinema Ticket Booking',
@@ -22,7 +37,7 @@ export default function PlaceholderPage({
           {description}
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Link to="/showtimes/11111111-1111-4111-8111-111111111101/seats">
+          <Link to={`/showtimes/${FEATURED_SHOWTIMES[0].id}/seats`}>
             <Button variant="invert" size="lg">
               <span>Chọn ghế ngay</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -37,33 +52,39 @@ export default function PlaceholderPage({
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="ratingP">P</Badge>
-            <Badge variant="ratingT13">T13</Badge>
-            <Badge variant="ratingT16">T16</Badge>
-            <Badge variant="ratingT18">T18</Badge>
-          </div>
-          <CardTitle className="pt-2">Trạng thái tích hợp hệ thống</CardTitle>
-          <CardDescription>
-            Khung đặt chỗ, thanh toán giả lập, bắp nước và quản trị phân quyền đã sẵn sàng.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-4 text-sm font-medium">
+      {/* Featured Showtimes */}
+      <div className="grid gap-4">
+        <div className="flex items-center justify-between border-b-[3px] border-foreground pb-2">
+          <h2 className="text-lg font-black tracking-tight uppercase">Suất chiếu nổi bật</h2>
           {import.meta.env.VITE_CHECKOUT_DEMO === 'true' && (
-            <Link className="underline underline-offset-4 hover:text-muted-foreground" to="/demo/checkout">
+            <Link className="text-sm font-medium underline underline-offset-4" to="/demo/checkout">
               Thử demo đặt vé
             </Link>
           )}
-          <Link
-            className="underline underline-offset-4 hover:text-muted-foreground"
-            to="/showtimes/11111111-1111-4111-8111-111111111102/seats"
-          >
-            Suất chiếu Mai (2D Phụ đề)
-          </Link>
-        </CardContent>
-      </Card>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          {FEATURED_SHOWTIMES.map((showtime) => (
+            <Card key={showtime.id} className="flex flex-col justify-between">
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <Badge variant={showtime.rating.variant}>{showtime.rating.label}</Badge>
+                  <Film className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </div>
+                <CardTitle className="pt-2">{showtime.title}</CardTitle>
+                <CardDescription>{showtime.cinema}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link to={`/showtimes/${showtime.id}/seats`}>
+                  <Button variant="outline" className="w-full">
+                    Chọn ghế suất này
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

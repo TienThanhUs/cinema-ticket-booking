@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function Dialog({ open, onOpenChange, children, className }) {
+export function Dialog({ open, onOpenChange, children, className, hideCloseButton = false }) {
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event) => {
@@ -33,14 +33,16 @@ export function Dialog({ open, onOpenChange, children, className }) {
           className
         )}
       >
-        <button
-          type="button"
-          onClick={() => onOpenChange?.(false)}
-          aria-label="Đóng hộp thoại"
-          className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-none text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        {!hideCloseButton && (
+          <button
+            type="button"
+            onClick={() => onOpenChange?.(false)}
+            aria-label="Đóng hộp thoại"
+            className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-none text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         {children}
       </div>
     </div>
