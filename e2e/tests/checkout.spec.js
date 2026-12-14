@@ -22,7 +22,7 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   const code = await page.getByTestId('booking-code-result').textContent();
   await page.reload();
   await expect(page.getByText(code, { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Tra cứu vé' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Tra cứu vé' }).click();
   await page.getByLabel('Mã đặt chỗ').fill(code);
   await page.getByRole('button', { name: 'Tra cứu' }).click();
   await expect(page.getByRole('heading', { name: 'Vé đã xác nhận' })).toBeVisible();
