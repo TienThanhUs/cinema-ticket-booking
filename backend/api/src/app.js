@@ -1,19 +1,66 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import pino from 'pino';
+import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
-import { createServiceApp } from '@cinema/shared/server/app';
 import { HttpError } from '@cinema/shared/server/http';
 import { env } from './config/env.js';
 import { db as defaultDb } from './database.js';
-import { mountConcessions } from './modules/concessions.js';
+import { createNotificationClient } from './lib/notificationClient.js';
+import { createAuthRepository } from './modules/auth/auth.repository.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
 import { unconfiguredBooking } from './modules/checkout-service.js';
+import { mountConcessions } from './modules/concessions.js';
+import { createReportsRepository } from './modules/reports/reports.repository.js';
+import { createReportsRouter } from './modules/reports/reports.routes.js';
+import { createUsersRepository } from './modules/users/users.repository.js';
+import { createUsersRouter } from './modules/users/users.routes.js';
+import { AppError, toProblemDetails } from './utils/errors.js';
+import { verifyAccessToken } from './utils/jwt.js';
 
-function defaultIdentity(req) {
+export const logger = pino({
+  level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL,
+  redact: {
+    paths: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'req.headers["x-api-key"]',
+      'req.headers["x-webhook-signature"]',
+      'res.headers["set-cookie"]',
+      '*.password',
+      '*.currentPassword',
+      '*.newPassword',
+      '*.token',
+      '*.refreshToken',
+      '*.apiKey',
+    ],
+    censor: '[REDACTED]',
+  },
+});
+
+async function defaultIdentity(req) {
   if (req.user) return req.user;
-  if (req.get('authorization')) throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
-  return null;
+  const authHeader = req.get('authorization');
+  if (!authHeader) return null;
+  if (!authHeader.startsWith('Bearer ')) {
+    throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  }
+  const token = authHeader.slice('Bearer '.length).trim();
+  try {
+    return await verifyAccessToken(token);
+  } catch {
+    throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  }
 }
 
 export function createApp({
@@ -24,25 +71,156 @@ export function createApp({
   webhookSecret,
   secureCookies = env.SECURE_COOKIES,
   demo = env.PAYMENT_DEMO,
+  authRepo = createAuthRepository(db),
+  usersRepo = createUsersRepository(db),
+  reportsRepo = createReportsRepository(db),
+  notificationClient = createNotificationClient({ logger }),
+  dbHealthCheck = async () => {
+    await db.raw('SELECT 1');
+    return true;
+  },
+  authRateLimitMax = env.AUTH_RATE_LIMIT_MAX,
+  globalRateLimitMax = env.RATE_LIMIT_MAX,
+  extraRoutes = null,
 } = {}) {
-  return createServiceApp({
-    env,
-    service: 'api',
-    db,
-    beforeJson: (app) => mountPaymentWebhook(app, { db, booking, webhookSecret }),
-    routes(app, allowedOrigins) {
-      const openapi = new URL('../../../docs/openapi.yaml', import.meta.url);
-      if (fs.existsSync(openapi)) {
-        app.use(
-          '/docs',
-          swaggerUi.serve,
-          swaggerUi.setup(YAML.parse(fs.readFileSync(openapi, 'utf8')))
+  const app = express();
+  const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
+
+  app.set('trust proxy', env.TRUST_PROXY ?? 1);
+
+  // Middleware order per Agent.md §3.1:
+  // helmet -> cors -> compression -> pino-http -> rate-limit -> raw webhook -> body parser -> cookie-parser -> routes -> 404 -> errorHandler
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(
+          new AppError({
+            status: 403,
+            code: 'CORS_FORBIDDEN',
+            title: 'Nguồn CORS không được phép',
+            detail: 'Origin không nằm trong danh sách được phép.',
+          })
         );
-      }
-      app.use(cookieParser());
-      installAuth?.(app);
-      mountConcessions(app, { db, identity });
-      mountCheckout(app, { db, identity, booking, secureCookies, allowedOrigins, demo });
-    },
+      },
+      credentials: true,
+    })
+  );
+  app.use(compression());
+  app.use(
+    pinoHttp({
+      logger,
+      autoLogging: { ignore: (req) => ['/health', '/healthz', '/readyz'].includes(req.url) },
+      genReqId: (req, res) => {
+        const existing = req.headers['x-request-id'];
+        const id =
+          typeof existing === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(existing)
+            ? existing
+            : crypto.randomUUID();
+        res.setHeader('x-request-id', id);
+        return id;
+      },
+    })
+  );
+  app.use(
+    rateLimit({
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      max: globalRateLimitMax,
+      standardHeaders: true,
+      legacyHeaders: false,
+      skip: (req) =>
+        req.path.startsWith('/internal/') || ['/health', '/healthz', '/readyz'].includes(req.path),
+    })
+  );
+
+  // Health checks
+  app.get('/health', (_req, res) => {
+    return res.status(200).json({ status: 'ok', service: 'api' });
   });
+  app.get('/healthz', (_req, res) => {
+    return res.status(200).json({ status: 'ok', service: 'api' });
+  });
+  app.get('/readyz', async (_req, res, next) => {
+    try {
+      await dbHealthCheck();
+      return res.status(200).json({ status: 'ready', service: 'api' });
+    } catch {
+      return next(
+        new AppError({
+          status: 503,
+          code: 'DATABASE_UNAVAILABLE',
+          title: 'Dịch vụ chưa sẵn sàng',
+          detail: 'Không thể kết nối cơ sở dữ liệu.',
+        })
+      );
+    }
+  });
+
+  // Raw-body signed payment webhook must run before express.json()
+  mountPaymentWebhook(app, { db, booking, webhookSecret });
+
+  app.use(express.json({ limit: env.BODY_LIMIT }));
+  app.use(cookieParser());
+
+  // Swagger UI
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const openapiPath = path.resolve(__dirname, '../../../docs/openapi.yaml');
+  if (fs.existsSync(openapiPath)) {
+    const openapiDoc = YAML.parse(fs.readFileSync(openapiPath, 'utf8'));
+    app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiDoc));
+  }
+
+  installAuth?.(app);
+
+  // API v1 routes (Auth, Users, Reports, Concessions, Checkout)
+  app.use(
+    '/api/v1/auth',
+    createAuthRouter({
+      authRepo,
+      notificationClient,
+      allowedOrigins,
+      authRateLimitMax,
+    })
+  );
+  app.use('/api/v1/users', createUsersRouter({ usersRepo }));
+  app.use('/api/v1/reports', createReportsRouter({ reportsRepo }));
+
+  mountConcessions(app, { db, identity });
+  mountCheckout(app, { db, identity, booking, secureCookies, allowedOrigins, demo });
+
+  if (typeof extraRoutes === 'function') {
+    extraRoutes(app);
+  }
+
+  // 404 handler (RFC 9457)
+  app.use((req, res) => {
+    const problem = toProblemDetails(
+      new AppError({
+        status: 404,
+        code: 'NOT_FOUND',
+        title: 'Không tìm thấy tài nguyên',
+        detail: `Đường dẫn ${req.method} ${req.originalUrl} không tồn tại.`,
+      }),
+      req
+    );
+    return res.status(404).type('application/problem+json').json(problem);
+  });
+
+  // Centralized error handler (RFC 9457)
+  app.use((err, req, res, _next) => {
+    const problem = toProblemDetails(err, req);
+    if (req.log) {
+      if (problem.status >= 500) {
+        req.log.error({ err, reqId: req.id }, 'Unhandled server error');
+      } else {
+        req.log.warn({ code: problem.code, status: problem.status, reqId: req.id }, problem.title);
+      }
+    }
+    return res.status(problem.status).type('application/problem+json').json(problem);
+  });
+
+  return app;
 }
