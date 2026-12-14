@@ -35,6 +35,18 @@ components:
       type: apiKey
       in: header
       name: x-webhook-signature
+    holdToken:
+      type: apiKey
+      in: header
+      name: x-hold-token
+    guestToken:
+      type: apiKey
+      in: header
+      name: x-guest-token
+    internalServiceApiKey:
+      type: apiKey
+      in: header
+      name: x-service-api-key
   schemas:
     ProblemDetails:
       type: object
@@ -61,6 +73,357 @@ components:
         - type
         - title
         - status
+    SeatMapResponse:
+      type: object
+      properties:
+        showtime:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            movieTitle:
+              type: string
+            cinemaName:
+              type: string
+            screenName:
+              type: string
+            startsAt:
+              type: string
+              format: date-time
+            status:
+              type: string
+              enum:
+                - scheduled
+                - cancelled
+                - completed
+          required:
+            - id
+            - movieTitle
+            - cinemaName
+            - screenName
+            - startsAt
+            - status
+        seats:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              seatCode:
+                type: string
+              rowLabel:
+                type: string
+              colNumber:
+                type: integer
+                exclusiveMinimum: 0
+              seatType:
+                type: string
+                enum:
+                  - standard
+                  - vip
+                  - couple
+              coupleGroup:
+                type:
+                  - string
+                  - "null"
+              price:
+                type: integer
+                minimum: 0
+                maximum: 100000000
+              status:
+                type: string
+                enum:
+                  - available
+                  - held
+                  - booked
+            required:
+              - id
+              - seatCode
+              - rowLabel
+              - colNumber
+              - seatType
+              - coupleGroup
+              - price
+              - status
+        meta:
+          type: object
+          properties:
+            maxSeatsPerHold:
+              type: integer
+              exclusiveMinimum: 0
+            holdTtlSeconds:
+              type: integer
+              exclusiveMinimum: 0
+          required:
+            - maxSeatsPerHold
+            - holdTtlSeconds
+      required:
+        - showtime
+        - seats
+        - meta
+    CreateSeatHoldInput:
+      type: object
+      properties:
+        showtimeId:
+          type: string
+          format: uuid
+        seatIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 20
+      required:
+        - showtimeId
+        - seatIds
+      additionalProperties: false
+    SeatHold:
+      type: object
+      properties:
+        holdId:
+          type: string
+          format: uuid
+        holdToken:
+          type: string
+        showtimeId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        totalAmount:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+        seats:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              seatCode:
+                type: string
+              seatType:
+                type: string
+                enum:
+                  - standard
+                  - vip
+                  - couple
+              price:
+                type: integer
+                minimum: 0
+                maximum: 100000000
+            required:
+              - id
+              - seatCode
+              - seatType
+              - price
+      required:
+        - holdId
+        - holdToken
+        - showtimeId
+        - expiresAt
+        - totalAmount
+        - seats
+    ReleaseSeatHold:
+      type: object
+      properties:
+        holdId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - released
+      required:
+        - holdId
+        - status
+    CreateBookingInput:
+      type: object
+      properties:
+        holdId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        customerEmail:
+          type: string
+          maxLength: 255
+          format: email
+        customerPhone:
+          type: string
+          pattern: ^(0|\+84)[0-9]{8,11}$
+      required:
+        - holdId
+        - customerName
+        - customerEmail
+        - customerPhone
+      additionalProperties: false
+    Booking:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22,64}$
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - expired
+            - cancelled
+        showtimeId:
+          type: string
+          format: uuid
+        showtime:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            movieTitle:
+              type: string
+            cinemaName:
+              type: string
+            screenName:
+              type: string
+            startsAt:
+              type: string
+              format: date-time
+            status:
+              type: string
+              enum:
+                - scheduled
+                - cancelled
+                - completed
+          required:
+            - id
+            - movieTitle
+            - cinemaName
+            - screenName
+            - startsAt
+            - status
+        totalAmount:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        cancelledAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        customerPhone:
+          type: string
+        guestToken:
+          type:
+            - string
+            - "null"
+        seats:
+          type: array
+          items:
+            type: object
+            properties:
+              seatCode:
+                type: string
+              seatType:
+                type: string
+                enum:
+                  - standard
+                  - vip
+                  - couple
+              unitPrice:
+                type: integer
+                minimum: 0
+                maximum: 100000000
+            required:
+              - seatCode
+              - seatType
+              - unitPrice
+      required:
+        - id
+        - bookingCode
+        - status
+        - showtimeId
+        - totalAmount
+        - expiresAt
+        - paidAt
+        - cancelledAt
+        - customerName
+        - customerEmail
+        - customerPhone
+        - seats
+    CancelBookingInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+      additionalProperties: false
+    CancelBookingResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22,64}$
+        status:
+          type: string
+          enum:
+            - cancelled
+        cancelledAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - bookingCode
+        - status
+        - cancelledAt
+    ConfirmPaymentResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22,64}$
+        status:
+          type: string
+          enum:
+            - paid
+        paidAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - bookingCode
+        - status
+        - paidAt
   parameters: {}
 paths:
   /api/v1/concessions:
@@ -1370,4 +1733,278 @@ paths:
         "422": *a1
         "429": *a1
         "503": *a1
+  /api/v1/showtimes/{showtimeId}/seats:
+    get:
+      operationId: getShowtimeSeatMap
+      summary: Get seat map and live seat statuses for a showtime
+      tags:
+        - Seat Booking
+      security: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: showtimeId
+          in: path
+      responses:
+        "200":
+          description: Showtime seat map
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/SeatMapResponse"
+                required:
+                  - data
+        "404": &a6
+          $ref: "#/components/responses/Problem"
+        "422": *a6
+  /api/v1/seat-holds:
+    post:
+      operationId: createSeatHold
+      summary: Hold seats with TTL (replaces existing active hold on same showtime if
+        X-Hold-Token or same user)
+      tags:
+        - Seat Booking
+      security:
+        - userToken: []
+        - holdToken: []
+        - {}
+      parameters:
+        - schema:
+            type: string
+          required: false
+          name: x-hold-token
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              $ref: "#/components/schemas/CreateSeatHoldInput"
+      responses:
+        "201":
+          description: Seat hold created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/SeatHold"
+                required:
+                  - data
+        "401": *a6
+        "404": *a6
+        "409": *a6
+        "422": *a6
+        "429": *a6
+  /api/v1/seat-holds/{holdId}:
+    delete:
+      operationId: releaseSeatHold
+      summary: Release an active seat hold
+      tags:
+        - Seat Booking
+      security:
+        - userToken: []
+        - holdToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: holdId
+          in: path
+        - schema:
+            type: string
+          required: false
+          name: x-hold-token
+          in: header
+      responses:
+        "200":
+          description: Seat hold released
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/ReleaseSeatHold"
+                required:
+                  - data
+        "401": *a6
+        "404": *a6
+        "409": *a6
+        "422": *a6
+  /api/v1/bookings:
+    post:
+      operationId: createBooking
+      summary: Create a pending booking from a valid seat hold
+      tags:
+        - Seat Booking
+      security:
+        - userToken: []
+        - holdToken: []
+      parameters:
+        - schema:
+            type: string
+          required: false
+          name: x-hold-token
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              $ref: "#/components/schemas/CreateBookingInput"
+      responses:
+        "201":
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/Booking"
+                required:
+                  - data
+        "401": *a6
+        "404": *a6
+        "409": *a6
+        "422": *a6
+  /api/v1/bookings/{id}:
+    get:
+      operationId: getBookingById
+      summary: Get booking details (owner only; returns 404 for other users)
+      tags:
+        - Seat Booking
+      security:
+        - userToken: []
+        - guestToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+          required: false
+          name: x-guest-token
+          in: header
+      responses:
+        "200":
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/Booking"
+                required:
+                  - data
+        "401": *a6
+        "404": *a6
+        "422": *a6
+  /api/v1/bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      summary: Cancel a booking within the cancellation cutoff policy and release seats
+      tags:
+        - Seat Booking
+      security:
+        - userToken: []
+        - guestToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+          required: false
+          name: x-guest-token
+          in: header
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              $ref: "#/components/schemas/CancelBookingInput"
+      responses:
+        "200":
+          description: Booking cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/CancelBookingResult"
+                required:
+                  - data
+        "401": *a6
+        "404": *a6
+        "409": *a6
+        "422": *a6
+  /api/v1/internal/bookings/{id}/confirm-payment:
+    post:
+      operationId: confirmBookingPayment
+      summary: Internal endpoint for payment service to confirm booking payment
+        (idempotent)
+      tags:
+        - Seat Booking Internal
+      security:
+        - internalServiceApiKey: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Booking paid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/ConfirmPaymentResult"
+                required:
+                  - data
+        "401": *a6
+        "404": *a6
+        "409": *a6
+        "422": *a6
 webhooks: {}
