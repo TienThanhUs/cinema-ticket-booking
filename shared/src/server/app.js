@@ -30,6 +30,7 @@ export function createServiceApp({ env, service, db, beforeJson, routes }) {
         if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
         callback(new HttpError(403, 'Nguồn yêu cầu không hợp lệ'));
       },
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Hold-Token', 'X-Guest-Token'],
       credentials: true,
     }),
     compression(),

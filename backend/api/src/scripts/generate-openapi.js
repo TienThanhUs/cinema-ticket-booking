@@ -11,8 +11,10 @@ import { z } from 'zod';
 
 extendZodWithOpenApi(z);
 const { registerCheckoutOpenApi } = await import('./checkout-openapi.js');
+const { registerSeatBookingOpenApi } = await import('../modules/seat-booking/openapi.js');
 const registry = new OpenAPIRegistry();
 registerCheckoutOpenApi(registry);
+registerSeatBookingOpenApi(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 const document = generator.generateDocument({
