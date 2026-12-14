@@ -82,7 +82,7 @@ function ConfirmStop({ name, onConfirm, onClose, pending, error }) {
       }}
       onClose={onClose}
       aria-labelledby="stop-title"
-      className="m-auto w-full max-w-md rounded-xl p-5 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-full max-w-md rounded-none border border-foreground bg-card p-6 text-card-foreground backdrop:bg-black/70"
     >
       <h2 id="stop-title" className="text-lg font-semibold">
         Ngừng bán {name}?

@@ -1,20 +1,40 @@
 import { Link } from 'react-router';
+import { ArrowRight, Ticket } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function PlaceholderPage({
   title = 'Cinema Ticket Booking',
-  description = 'Chức năng đang được nhóm phát triển theo lộ trình đồ án.',
+  description = 'Chọn ghế trực quan, giữ chỗ tức thì và nhận vé điện tử tại hệ thống rạp Cinema VN.',
 }) {
   return (
-    <section className="mx-auto max-w-4xl py-4">
-      <div className="mb-6 border-b-[3px] border-foreground pb-3">
-        <p className="text-xs font-bold tracking-[0.2em] text-muted-foreground uppercase">
-          CINEMA VN · MODULE SẴN SÀNG TÍCH HỢP
+    <section className="mx-auto grid max-w-6xl gap-8">
+      {/* 0.5-second Editorial Hero */}
+      <div className="border border-border bg-[#0D0D0D] p-6 text-white sm:p-10">
+        <p className="text-xs font-bold tracking-[0.22em] text-neutral-400 uppercase">
+          CINEMA VN · ĐẶT VÉ TRỰC TUYẾN
         </p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground uppercase sm:text-3xl">
+        <h1 className="mt-3 max-w-2xl text-3xl font-black tracking-tight uppercase sm:text-4xl">
           {title}
         </h1>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
+          {description}
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link to="/showtimes/11111111-1111-4111-8111-111111111101/seats">
+            <Button variant="invert" size="lg">
+              <span>Chọn ghế ngay</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </Link>
+          <Link to="/booking-lookup">
+            <Button variant="outlineLight" size="lg">
+              <Ticket className="h-4 w-4" aria-hidden="true" />
+              <span>Tra cứu vé</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <Card>
@@ -25,24 +45,23 @@ export default function PlaceholderPage({
             <Badge variant="ratingT16">T16</Badge>
             <Badge variant="ratingT18">T18</Badge>
           </div>
-          <CardTitle className="pt-2">Trạng thái tích hợp</CardTitle>
-          <CardDescription>{description}</CardDescription>
+          <CardTitle className="pt-2">Trạng thái tích hợp hệ thống</CardTitle>
+          <CardDescription>
+            Khung đặt chỗ, thanh toán giả lập, bắp nước và quản trị phân quyền đã sẵn sàng.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Khung bố cục, hệ màu tương phản cao và phân quyền định tuyến đã sẵn sàng để tích hợp nội
-            dung chi tiết.
-          </p>
-          <div className="flex flex-wrap gap-4 pt-1 text-sm font-medium">
-            {import.meta.env.VITE_CHECKOUT_DEMO === 'true' && (
-              <Link className="underline underline-offset-4 hover:text-neutral-600" to="/demo/checkout">
-                Thử demo đặt vé
-              </Link>
-            )}
-            <Link className="underline underline-offset-4 hover:text-neutral-600" to="/booking-lookup">
-              Tra cứu vé
+        <CardContent className="flex flex-wrap gap-4 text-sm font-medium">
+          {import.meta.env.VITE_CHECKOUT_DEMO === 'true' && (
+            <Link className="underline underline-offset-4 hover:text-muted-foreground" to="/demo/checkout">
+              Thử demo đặt vé
             </Link>
-          </div>
+          )}
+          <Link
+            className="underline underline-offset-4 hover:text-muted-foreground"
+            to="/showtimes/11111111-1111-4111-8111-111111111102/seats"
+          >
+            Suất chiếu Mai (2D Phụ đề)
+          </Link>
         </CardContent>
       </Card>
     </section>
