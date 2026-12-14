@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import {
   AuthLoadingFallback,
@@ -119,12 +119,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'tickets/lookup',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Tra cứu vé đặt chỗ"
-            description="Tra cứu vé điện tử và hủy vé bằng mã đặt chỗ (Phần 5)."
-          />
-        ),
+        element: <Navigate to="/booking-lookup" replace />,
       },
       {
         element: <GuestOnly />,
