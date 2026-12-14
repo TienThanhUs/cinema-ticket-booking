@@ -21,11 +21,12 @@ import {
   startCheckout,
 } from './checkout-service.js';
 
-export function getGuestSession(req, res, { create = false, secure = true } = {}) {
-  const current = req.cookies?.cinema_guest;
-  if (typeof current === 'string' && /^[A-Za-z0-9_-]{43}$/.test(current)) return current;
-  if (!create) return undefined;
-  const token = randomBytes(32).toString('base64url');
+const guestSessionTokenPattern = /^(?:[A-Za-z0-9_-]{32}|[A-Za-z0-9_-]{43})$/;
+
+export function setGuestSession(res, token, { secure = true } = {}) {
+  if (!guestSessionTokenPattern.test(token)) {
+    throw new HttpError(500, 'Token phiên khách không hợp lệ');
+  }
   res.cookie('cinema_guest', token, {
     httpOnly: true,
     secure,
@@ -34,6 +35,13 @@ export function getGuestSession(req, res, { create = false, secure = true } = {}
     maxAge: 2 * 60 * 60 * 1000,
   });
   return token;
+}
+
+export function getGuestSession(req, res, { create = false, secure = true } = {}) {
+  const current = req.cookies?.cinema_guest;
+  if (typeof current === 'string' && guestSessionTokenPattern.test(current)) return current;
+  if (!create) return undefined;
+  return setGuestSession(res, randomBytes(32).toString('base64url'), { secure });
 }
 
 export function mountPaymentWebhook(app, { db, booking, webhookSecret }) {

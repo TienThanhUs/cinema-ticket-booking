@@ -2,12 +2,17 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   cancelBookingInput,
+  checkinInput,
+  checkinResultDto,
   createBookingInput,
   createSeatHoldInput,
 } from '@cinema/shared';
 import { HttpError, validated } from '@cinema/shared/server/http';
 import { extractOptionalUser, hashClientIp } from '../../middlewares/seatBookingAuth.js';
+import { authenticate } from '../../middlewares/authenticate.js';
+import { authorize, scopeToCinema } from '../../middlewares/authorize.js';
 import { requireServiceApiKey } from '../../middlewares/serviceAuth.js';
+import { setGuestSession } from '../checkout-routes.js';
 import {
   cancelBooking,
   confirmPayment,
@@ -17,6 +22,7 @@ import {
   getSeatMap,
   releaseSeatHold,
 } from './service.js';
+import { checkInBooking } from './checkin.js';
 
 const showtimeParamSchema = z.object({ showtimeId: z.uuid('showtimeId không hợp lệ') });
 const holdParamSchema = z.object({ holdId: z.uuid('holdId không hợp lệ') });
@@ -24,7 +30,13 @@ const bookingParamSchema = z.object({ id: z.uuid('bookingId không hợp lệ') 
 
 export function mountSeatBooking(
   app,
-  { db, env, serviceAuthMiddleware, holdRateLimitMax = env.SEAT_HOLD_RATE_LIMIT_MAX }
+  {
+    db,
+    env,
+    serviceAuthMiddleware,
+    secureCookies = env.SECURE_COOKIES,
+    holdRateLimitMax = env.SEAT_HOLD_RATE_LIMIT_MAX,
+  }
 ) {
   const config = {
     seatHoldTtlSeconds: env.SEAT_HOLD_TTL_SECONDS,
@@ -47,6 +59,33 @@ export function mountSeatBooking(
       throw new HttpError(429, 'Quá nhiều yêu cầu giữ ghế. Vui lòng thử lại sau');
     },
   });
+
+  const checkinLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  app.post(
+    '/api/v1/checkins',
+    checkinLimiter,
+    authenticate,
+    authorize('admin', 'manager', 'staff'),
+    scopeToCinema(),
+    async (req, res, next) => {
+      try {
+        const { bookingCode } = validated(checkinInput, req.body);
+        const data = checkinResultDto.parse(
+          await checkInBooking(db, { code: bookingCode, staff: req.user })
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(201).json({ data });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
 
   app.get('/api/v1/showtimes/:showtimeId/seats', async (req, res, next) => {
     try {
@@ -71,6 +110,7 @@ export function mountSeatBooking(
         replaceHoldToken,
         config,
       });
+      if (!req.seatBookingUser) setGuestSession(res, data.holdToken, { secure: secureCookies });
       return res.status(201).json({ data });
     } catch (err) {
       return next(err);

@@ -36,6 +36,7 @@ const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDeta
 
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
 const ReportsDashboardPage = lazy(() => import('@/features/reports/pages/ReportsDashboardPage'));
+const CheckinPage = lazy(() => import('@/features/checkin/CheckinPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -169,7 +170,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'checkin',
-        element: withSuspense(<PlaceholderPage title="Soát vé (Check-in)" />),
+        element: withSuspense(<CheckinPage />),
       },
       {
         element: <RequireRole allowedRoles={['admin']} />,

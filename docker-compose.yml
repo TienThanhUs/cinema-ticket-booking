@@ -135,20 +135,26 @@ services:
       retries: 15
 
   notification:
+    image: cinema-notification-local
     build:
       context: .
       dockerfile: backend/notification/Dockerfile
     restart: unless-stopped
     depends_on:
-      provision-db:
+      migrate-notification:
         condition: service_completed_successfully
       mailpit:
         condition: service_healthy
     environment:
       <<: *runtime
       PORT: 4002
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-ve@cinema.local}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      NOTIFICATION_MAX_ATTEMPTS: ${NOTIFICATION_MAX_ATTEMPTS:-5}
       INTEGRATION_MODULE: ${NOTIFICATION_INTEGRATION_MODULE:-}
     volumes:
       - notification-config:/run/cinema:ro
@@ -157,6 +163,19 @@ services:
       interval: 3s
       timeout: 5s
       retries: 15
+
+  migrate-notification:
+    image: cinema-notification-local
+    build:
+      context: .
+      dockerfile: backend/notification/Dockerfile
+    command: ['npm', 'run', 'migrate']
+    depends_on:
+      provision-db:
+        condition: service_completed_successfully
+    environment: *runtime
+    volumes:
+      - notification-config:/run/cinema:ro
 
   frontend:
     build:

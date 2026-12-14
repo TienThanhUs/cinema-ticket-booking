@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
+import QRCode from 'qrcode';
 import { expect, test } from '@playwright/test';
 
 async function checkout(page, login = 'guest') {
@@ -24,7 +26,14 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   await expect(page.getByText(code, { exact: true })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Tra cứu vé' }).click();
   await page.getByLabel('Mã đặt chỗ').fill(code);
+  const lookupResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/v1/bookings/lookup') && response.request().method() === 'POST'
+  );
   await page.getByRole('button', { name: 'Tra cứu' }).click();
+  const lookupPayload = await (await lookupResponse).json();
+  expect(JSON.stringify(lookupPayload)).not.toContain('guest@example.test');
+  expect(JSON.stringify(lookupPayload)).not.toContain('Khách vãng lai');
   await expect(page.getByRole('heading', { name: 'Vé đã xác nhận' })).toBeVisible();
   await expect(page.getByText('g***@example.test')).toBeVisible();
   let messageId;
@@ -48,8 +57,17 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   );
   const email = await message.json();
   expect(email.Text).toContain(code);
+  const qrChecksum = createHash('sha256')
+    .update(await QRCode.toBuffer(code))
+    .digest('hex');
   expect(email.Attachments).toEqual(
-    expect.arrayContaining([expect.objectContaining({ FileName: 'ticket-qr.png' })])
+    expect.arrayContaining([
+      expect.objectContaining({
+        FileName: 'ticket-qr.png',
+        ContentType: 'image/png',
+        Checksums: expect.objectContaining({ SHA256: qrChecksum }),
+      }),
+    ])
   );
 });
 
@@ -122,4 +140,49 @@ test('the browser demo starts checkout and switches from a sample account to gue
   await page.getByRole('button', { name: 'Đặt vé không cần tài khoản' }).click();
   await expect(page.getByLabel('Email')).toHaveValue('');
   await expect(page.getByRole('heading', { name: 'Tóm tắt đặt chỗ' })).toBeVisible();
+});
+
+async function openStaffCheckin(page, accessToken) {
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: {
+          accessToken,
+          user: { id: 'test-staff', role: 'staff', fullName: 'Nhân viên kiểm thử' },
+        },
+      }),
+    })
+  );
+  await page.goto('/admin/checkin');
+}
+
+test('staff check-in accepts a paid booking code once', async ({ page, request }) => {
+  const fixture = await request.post('/api/v1/_fixtures/checkin-ticket');
+  expect(fixture.ok()).toBe(true);
+  const { bookingCode, accessToken } = await fixture.json();
+  await openStaffCheckin(page, accessToken);
+  await page.getByLabel('Mã đặt chỗ từ vé hoặc mã QR').fill(bookingCode);
+  await page.getByRole('button', { name: 'Xác nhận soát vé' }).click();
+  await expect(page.getByRole('heading', { name: 'Soát vé thành công' })).toBeVisible();
+  await page.getByRole('button', { name: 'Xác nhận soát vé' }).click();
+  await expect(page.getByText('Vé đã được soát')).toBeVisible();
+});
+
+test('staff check-in rejects unknown and cancelled tickets', async ({ page, request }) => {
+  const fixture = await request.post('/api/v1/_fixtures/checkin-ticket', {
+    data: { status: 'cancelled' },
+  });
+  expect(fixture.ok()).toBe(true);
+  const { bookingCode, accessToken } = await fixture.json();
+  await openStaffCheckin(page, accessToken);
+  const input = page.getByLabel('Mã đặt chỗ từ vé hoặc mã QR');
+  const submit = page.getByRole('button', { name: 'Xác nhận soát vé' });
+  await input.fill(randomBytes(16).toString('base64url'));
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('Không tìm thấy vé');
+  await input.fill(bookingCode);
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('đã bị hủy');
 });
