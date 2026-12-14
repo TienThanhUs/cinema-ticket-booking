@@ -1425,6 +1425,8 @@ paths:
                         type: string
                         enum:
                           - confirmed
+                          - pending
+                          - expired
                           - cancelled
                       maskedEmail:
                         type: string

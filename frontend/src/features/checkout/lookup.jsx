@@ -5,6 +5,13 @@ import { bookingLookup, formatDateTime } from '@cinema/shared';
 import { apiFetch } from '../../lib/api.js';
 import { Button, Card, Field, Page } from '../../components/ui/checkout-controls.jsx';
 
+const statusLabels = {
+  confirmed: 'Vé đã xác nhận',
+  pending: 'Đang chờ thanh toán',
+  expired: 'Đã hết hạn',
+  cancelled: 'Đã hủy',
+};
+
 export function Component() {
   const {
     register,
@@ -41,9 +48,7 @@ export function Component() {
         {lookup.isError && <p role="alert">{lookup.error.message}</p>}
         {ticket && (
           <section aria-live="polite" className="grid gap-2">
-            <h2 className="text-lg font-semibold">
-              {ticket.status === 'confirmed' ? 'Vé đã xác nhận' : 'Vé đã hủy'}
-            </h2>
+            <h2 className="text-lg font-semibold">{statusLabels[ticket.status]}</h2>
             <p>
               {ticket.movieTitle} · {ticket.cinemaName}
             </p>
