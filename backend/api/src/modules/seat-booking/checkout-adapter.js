@@ -14,6 +14,23 @@ function isHoldOwner(hold, { userId, guestToken }) {
   return false;
 }
 
+const LOOKUP_STATUS_BY_BOOKING_STATUS = new Map([
+  ['paid', 'confirmed'],
+  ['pending', 'pending'],
+  ['expired', 'expired'],
+  ['cancelled', 'cancelled'],
+]);
+
+export function getBookingLookupStatus(booking, now = new Date()) {
+  const effectiveStatus =
+    booking.status === 'pending' && new Date(booking.expires_at) <= now
+      ? 'expired'
+      : booking.status;
+  const lookupStatus = LOOKUP_STATUS_BY_BOOKING_STATUS.get(effectiveStatus);
+  if (!lookupStatus) throw new HttpError(500, 'Trạng thái đặt chỗ không hợp lệ');
+  return lookupStatus;
+}
+
 export function createSeatBookingCheckoutAdapter(defaultDb, { paymentTtlSeconds = 900 } = {}) {
   return {
     async inspectHold(trxOrDb = defaultDb, { holdId, userId, guestToken }) {
@@ -194,7 +211,7 @@ export function createSeatBookingCheckoutAdapter(defaultDb, { paymentTtlSeconds 
         cinemaName: showtime.cinema_name,
         startsAt: new Date(showtime.starts_at).toISOString(),
         seats: seats.map((s) => s.seat_code),
-        status: booking.status === 'cancelled' ? 'cancelled' : 'confirmed',
+        status: getBookingLookupStatus(booking),
         email: booking.customer_email,
       };
     },

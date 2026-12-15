@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { HttpError } from '@cinema/shared/server/http';
 import { getGuestSession } from '../../src/modules/checkout-routes.js';
+import { signAccessToken } from '../../src/utils/jwt.js';
 
 const guestOwner = ({ userId, guestToken }) =>
   userId ? 'user:' + userId : guestToken ? 'guest:' + guestToken : null;
@@ -67,6 +68,57 @@ export function identity(req) {
 export function installFixtureRoutes(app, db) {
   if (process.env.ENABLE_CHECKOUT_TEST_FIXTURES !== 'true')
     throw new Error('Checkout test fixtures are disabled');
+  app.post('/api/v1/_fixtures/checkin-ticket', async (req, res) => {
+    const status = req.body?.status === 'cancelled' ? 'cancelled' : 'paid';
+    const cinemaId = randomUUID();
+    const showtimeId = randomUUID();
+    const seatId = randomUUID();
+    const bookingId = randomUUID();
+    const bookingCode = randomBytes(16).toString('base64url');
+    await db.transaction(async (trx) => {
+      await trx('showtimes').insert({
+        id: showtimeId,
+        cinema_id: cinemaId,
+        movie_title: 'Phim kiểm thử',
+        cinema_name: 'Rạp kiểm thử',
+        screen_name: 'Phòng 1',
+        starts_at: new Date(Date.now() + 3600000),
+        status: 'scheduled',
+      });
+      await trx('showtime_seats').insert({
+        id: seatId,
+        showtime_id: showtimeId,
+        seat_code: 'A1',
+        row_label: 'A',
+        col_number: 1,
+        seat_type: 'standard',
+        price: 75000,
+      });
+      await trx('bookings').insert({
+        id: bookingId,
+        booking_code: bookingCode,
+        showtime_id: showtimeId,
+        customer_name: 'Khách kiểm thử',
+        customer_email: 'guest@example.test',
+        customer_phone: '0000000000',
+        total_amount: 75000,
+        status,
+        expires_at: new Date(),
+        paid_at: status === 'paid' ? new Date() : null,
+      });
+      await trx('booking_seats').insert({
+        id: randomUUID(),
+        booking_id: bookingId,
+        showtime_seat_id: seatId,
+        seat_code: 'A1',
+        seat_type: 'standard',
+        unit_price: 75000,
+      });
+    });
+    const accessToken = await signAccessToken({ id: randomUUID(), role: 'staff', cinemaId });
+    res.setHeader('cache-control', 'no-store');
+    res.json({ bookingCode, accessToken });
+  });
   app.post('/api/v1/_fixtures/holds', async (req, res) => {
     const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/api/v1' };
     users.delete(req.cookies?.fixture_user);

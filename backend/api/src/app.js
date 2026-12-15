@@ -198,7 +198,7 @@ export function createApp({
 
   mountConcessions(app, { db, identity });
   mountCheckout(app, { db, identity, booking: bookingAdapter, secureCookies, allowedOrigins, demo });
-  mountSeatBooking(app, { db, env, holdRateLimitMax });
+  mountSeatBooking(app, { db, env, secureCookies, holdRateLimitMax });
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);

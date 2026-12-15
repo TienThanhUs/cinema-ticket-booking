@@ -12,8 +12,8 @@
     "test": "vitest run --coverage",
     "openapi": "node src/scripts/generate-openapi.js",
     "openapi:lint": "redocly lint ../../docs/openapi.yaml",
-    "migrate": "knex migrate:latest --env production",
-    "seed": "knex seed:run --env production"
+    "migrate:production": "knex migrate:latest --env production --knexfile knexfile.js",
+    "seed:production": "knex seed:run --env production --knexfile knexfile.js"
   },
   "dependencies": {
     "@cinema/shared": "*",

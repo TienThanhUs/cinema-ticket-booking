@@ -434,6 +434,39 @@ components:
         - bookingCode
         - status
         - paidAt
+    CheckinInput:
+      type: object
+      properties:
+        bookingCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22,64}$
+      required:
+        - bookingCode
+      additionalProperties: false
+    CheckinResult:
+      type: object
+      properties:
+        bookingCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{22,64}$
+        movieTitle:
+          type: string
+        cinemaName:
+          type: string
+        seats:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        checkedInAt:
+          type: string
+          format: date-time
+      required:
+        - bookingCode
+        - movieTitle
+        - cinemaName
+        - seats
+        - checkedInAt
   parameters: {}
 paths:
   /api/v1/concessions:
@@ -1425,6 +1458,8 @@ paths:
                         type: string
                         enum:
                           - confirmed
+                          - pending
+                          - expired
                           - cancelled
                       maskedEmail:
                         type: string
@@ -1743,6 +1778,43 @@ paths:
         "422": *a1
         "429": *a1
         "503": *a1
+  /api/v1/checkins:
+    post:
+      operationId: checkInBooking
+      summary: Check in a paid ticket using its booking code
+      tags:
+        - Seat Booking
+      security:
+        - userToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              $ref: "#/components/schemas/CheckinInput"
+      responses:
+        "201":
+          description: Ticket checked in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: {}
+                    $ref: "#/components/schemas/CheckinResult"
+                required:
+                  - data
+        "401": &a6
+          $ref: "#/components/responses/Problem"
+        "403": *a6
+        "404": *a6
+        "409": *a6
+        "422": *a6
+        "429": *a6
   /api/v1/showtimes/{showtimeId}/seats:
     get:
       operationId: getShowtimeSeatMap
@@ -1771,8 +1843,7 @@ paths:
                     $ref: "#/components/schemas/SeatMapResponse"
                 required:
                   - data
-        "404": &a6
-          $ref: "#/components/responses/Problem"
+        "404": *a6
         "422": *a6
   /api/v1/seat-holds:
     post:

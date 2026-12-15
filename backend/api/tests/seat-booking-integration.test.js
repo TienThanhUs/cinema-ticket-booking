@@ -490,6 +490,69 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(badOrigin.status).toBe(403);
     });
 
+    it('synchronizes the guest hold cookie and completes real checkout payment', async () => {
+      const checkoutApp = createApp({
+        db,
+        webhookSecret: env.WEBHOOK_SECRET,
+        secureCookies: false,
+        demo: true,
+      });
+      const guest = request.agent(checkoutApp);
+      const a1 = seatsByCode.get('A1').id;
+      const a2 = seatsByCode.get('A2').id;
+      const holdRes = await guest
+        .post('/api/v1/seat-holds')
+        .send({ showtimeId: SHOWTIME_ID, seatIds: [a1, a2] })
+        .expect(201);
+      const { holdId, holdToken, totalAmount } = holdRes.body.data;
+
+      expect(holdRes.headers['set-cookie'].join(';')).toContain(`cinema_guest=${holdToken}`);
+      await guest.get(`/api/v1/checkout-holds/${holdId}`).expect(200);
+
+      const checkoutRes = await guest
+        .post('/api/v1/checkouts')
+        .set('origin', 'http://localhost:5173')
+        .send({
+          holdId,
+          items: [],
+          contact: { name: 'Khách Guest', email: 'guest-checkout@example.com' },
+          expectedTotal: totalAmount,
+        })
+        .expect(201);
+      const checkoutId = checkoutRes.body.data.id;
+
+      await guest
+        .post(`/api/v1/checkouts/${checkoutId}/payment`)
+        .set('origin', 'http://localhost:5173')
+        .send({ outcome: 'succeeded' })
+        .expect(202);
+
+      const pendingCheckout = await db('checkouts').where('id', checkoutId).first();
+      const event = {
+        eventId: randomUUID(),
+        attemptId: pendingCheckout.attempt_id,
+        checkoutId,
+        amount: totalAmount,
+        status: 'succeeded',
+        settledAt: new Date().toISOString(),
+      };
+      const raw = JSON.stringify(event);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      await guest
+        .post('/internal/v1/webhooks/payment')
+        .set({
+          'content-type': 'application/json',
+          'x-webhook-timestamp': timestamp,
+          'x-webhook-signature': webhookSignature(env.WEBHOOK_SECRET, timestamp, raw),
+        })
+        .send(raw)
+        .expect(204);
+
+      const completedCheckout = await guest.get(`/api/v1/checkouts/${checkoutId}`).expect(200);
+      expect(completedCheckout.body.data.status).toBe('succeeded');
+      expect(completedCheckout.body.data.bookingCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    });
+
     it('integrates checkout -> adapter -> booking (success, expired hold, and idempotent confirm)', async () => {
       const checkoutApp = createApp({
         db,

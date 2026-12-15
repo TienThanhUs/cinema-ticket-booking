@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Component as Lookup } from '../src/features/checkout/lookup.jsx';
@@ -17,7 +17,10 @@ function show(Component) {
 }
 const item = { id: 'popcorn', name: 'Bắp rang bơ', price: 45000, active: true };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('checkout components', () => {
   it('shows lookup field and server validation errors', async () => {
@@ -31,6 +34,36 @@ describe('checkout components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tra cứu' }));
     expect(await screen.findByText('Không tìm thấy vé')).toBeVisible();
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ code: 'm'.repeat(22) });
+  });
+
+  it.each([
+    ['confirmed', 'Vé đã xác nhận'],
+    ['pending', 'Đang chờ thanh toán'],
+    ['expired', 'Đã hết hạn'],
+    ['cancelled', 'Đã hủy'],
+  ])('renders the %s booking status as %s', async (status, expectedLabel) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          data: {
+            movieTitle: 'Phim kiểm thử',
+            cinemaName: 'Rạp kiểm thử',
+            startsAt: '2026-12-14T10:00:00.000Z',
+            seats: ['A1', 'A2'],
+            status,
+            maskedEmail: 'g***@example.test',
+          },
+        })
+      )
+    );
+    show(Lookup);
+    fireEvent.change(screen.getByLabelText('Mã đặt chỗ'), {
+      target: { value: 'm'.repeat(22) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tra cứu' }));
+
+    expect(await screen.findByRole('heading', { name: expectedLabel })).toBeVisible();
   });
 
   it('renders a management table and displays save errors', async () => {
