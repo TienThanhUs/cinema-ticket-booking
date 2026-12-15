@@ -20,10 +20,17 @@
 - `PATCH /api/v1/auth/me` (Bearer JWT)
 - `POST /api/v1/auth/change-password` (Bearer JWT)
 
-## Bảng dữ liệu (Schema Contract)
+## Bảng dữ liệu & Migration
+- Migration: `backend/api/migrations/202612140002_auth_users.js`
+- Seed 4 tài khoản demo (`admin@cinema.vn`, `manager@cinema.vn`, `staff@cinema.vn`, `customer@cinema.vn`, mật khẩu `Password123`): `backend/api/seeds/03_auth_users.js`
 - `users`: `id`, `email`, `password_hash`, `full_name`, `phone`, `role`, `cinema_id`, `email_verified_at`, `is_active`, `created_at`, `updated_at`
 - `refresh_tokens`: `id`, `user_id`, `family_id`, `token_hash`, `expires_at`, `revoked_at`, `replaced_by_id`, `created_at`
 - `auth_tokens`: `id`, `user_id`, `type`, `token_hash`, `expires_at`, `used_at`, `created_at`
+
+```bash
+npm run migrate --workspace=@cinema/api
+npm run seed --workspace=@cinema/api
+```
 
 ## Cách kiểm thử
 ```bash
