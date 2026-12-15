@@ -21,7 +21,7 @@ const LEFT_NAV = [
   { to: '/showtimes', label: 'Lịch chiếu' },
 ];
 
-const RIGHT_NAV = [{ to: '/tickets/lookup', label: 'Tra cứu vé' }];
+const RIGHT_NAV = [{ to: '/booking-lookup', label: 'Tra cứu vé' }];
 
 const FOOTER_LINKS = [
   'Câu hỏi thường gặp',
@@ -270,7 +270,7 @@ export default function CustomerLayout() {
           <CalendarClock className="h-4 w-4" aria-hidden="true" />
           <span>Lịch chiếu</span>
         </NavLink>
-        <NavLink to="/tickets/lookup" className={mobileBottomClass}>
+        <NavLink to="/booking-lookup" className={mobileBottomClass}>
           <Ticket className="h-4 w-4" aria-hidden="true" />
           <span>Tra cứu vé</span>
         </NavLink>

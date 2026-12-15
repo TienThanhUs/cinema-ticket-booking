@@ -211,6 +211,7 @@ describe.skipIf(!databaseUrl)('checkout integration (PostgreSQL)', () => {
       .send({ code: result.body.data.bookingCode })
       .expect(200)
       .expect('Cache-Control', 'no-store');
+    expect(found.body.data.status).toBe('confirmed');
     expect(found.body.data.maskedEmail).toBe('t***@example.test');
     expect(JSON.stringify(found.body)).not.toContain(contact.email);
     await request(app)

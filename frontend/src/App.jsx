@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import {
   AuthLoadingFallback,
@@ -36,6 +36,7 @@ const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDeta
 
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
 const ReportsDashboardPage = lazy(() => import('@/features/reports/pages/ReportsDashboardPage'));
+const CheckinPage = lazy(() => import('@/features/checkin/CheckinPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -119,12 +120,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'tickets/lookup',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Tra cứu vé đặt chỗ"
-            description="Tra cứu vé điện tử và hủy vé bằng mã đặt chỗ (Phần 5)."
-          />
-        ),
+        element: <Navigate to="/booking-lookup" replace />,
       },
       {
         element: <GuestOnly />,
@@ -174,7 +170,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'checkin',
-        element: withSuspense(<PlaceholderPage title="Soát vé (Check-in)" />),
+        element: withSuspense(<CheckinPage />),
       },
       {
         element: <RequireRole allowedRoles={['admin']} />,

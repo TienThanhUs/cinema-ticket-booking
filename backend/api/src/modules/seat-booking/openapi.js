@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   bookingDto,
   cancelBookingInput,
+  checkinInput,
+  checkinResultDto,
   cancelBookingResultDto,
   confirmPaymentResultDto,
   createBookingInput,
@@ -15,7 +17,9 @@ const uuid = z.uuid();
 const json = (schema) => ({ 'application/json': { schema } });
 const successRef = (schemaName, description = 'Success') => ({
   description,
-  content: json(z.object({ data: z.object({}).openapi({ $ref: `#/components/schemas/${schemaName}` }) })),
+  content: json(
+    z.object({ data: z.object({}).openapi({ $ref: `#/components/schemas/${schemaName}` }) })
+  ),
 });
 const bodyRef = (schemaName) => ({
   required: true,
@@ -49,6 +53,27 @@ export function registerSeatBookingOpenApi(registry) {
   registry.register('CancelBookingInput', cancelBookingInput);
   registry.register('CancelBookingResult', cancelBookingResultDto);
   registry.register('ConfirmPaymentResult', confirmPaymentResultDto);
+  registry.register('CheckinInput', checkinInput);
+  registry.register('CheckinResult', checkinResultDto);
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/v1/checkins',
+    operationId: 'checkInBooking',
+    summary: 'Check in a paid ticket using its booking code',
+    tags: ['Seat Booking'],
+    security: [{ userToken: [] }],
+    request: { body: bodyRef('CheckinInput') },
+    responses: {
+      201: successRef('CheckinResult', 'Ticket checked in'),
+      401: problem,
+      403: problem,
+      404: problem,
+      409: problem,
+      422: problem,
+      429: problem,
+    },
+  });
 
   registry.registerPath({
     method: 'get',
@@ -69,7 +94,8 @@ export function registerSeatBookingOpenApi(registry) {
     method: 'post',
     path: '/api/v1/seat-holds',
     operationId: 'createSeatHold',
-    summary: 'Hold seats with TTL (replaces existing active hold on same showtime if X-Hold-Token or same user)',
+    summary:
+      'Hold seats with TTL (replaces existing active hold on same showtime if X-Hold-Token or same user)',
     tags: ['Seat Booking'],
     security: [{ userToken: [] }, { holdToken: [] }, {}],
     request: {

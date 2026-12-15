@@ -117,3 +117,12 @@ export const confirmPaymentResultDto = z.object({
   status: z.literal('paid'),
   paidAt: dateTime,
 });
+
+export const checkinInput = z.strictObject({ bookingCode });
+export const checkinResultDto = z.object({
+  bookingCode,
+  movieTitle: z.string(),
+  cinemaName: z.string(),
+  seats: z.array(z.string()).min(1),
+  checkedInAt: dateTime,
+});
