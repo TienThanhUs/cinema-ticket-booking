@@ -3,7 +3,8 @@ info:
   title: Cinema Ticket Booking API
   version: 0.2.0
   description: Đặc tả OpenAPI 3.1 sinh tự động từ Zod schemas cho hệ thống đặt vé
-    xem phim (Auth, Users, Reports, Concessions, Checkout & Internal Services).
+    xem phim (Auth, Users, Reports, Movies, Cinemas, Rooms, Concessions,
+    Checkout & Internal Services).
   license:
     name: MIT
     identifier: MIT
@@ -2088,6 +2089,3762 @@ paths:
         "404": *a6
         "409": *a6
         "422": *a6
+  /api/v1/share/movies/{slug}:
+    get:
+      operationId: renderMovieSharePage
+      tags:
+        - Movies
+      summary: Render trang chia sẻ phim phía máy chủ cùng metadata Open Graph
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          required: true
+          name: slug
+          in: path
+      responses:
+        "200":
+          description: HTML trang phim đã render
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          description: Không tìm thấy phim
+          content:
+            text/html:
+              schema:
+                type: string
+  /api/v1/genres:
+    get:
+      operationId: listGenres
+      tags:
+        - Movies
+      summary: Danh sách thể loại phim
+      security: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+      responses:
+        "200":
+          description: Danh sách thể loại có phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        slug:
+                          type: string
+                      required:
+                        - id
+                        - name
+                        - slug
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+  /api/v1/movies:
+    get:
+      operationId: listPublishedMovies
+      tags:
+        - Movies
+      summary: Tìm kiếm và phân trang phim đã phát hành
+      security: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: genreId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - draft
+              - published
+              - archived
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - title
+              - releaseDate
+              - createdAt
+            default: title
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách phim công khai
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+                        slug:
+                          type: string
+                        synopsis:
+                          type: string
+                        posterUrl:
+                          type:
+                            - string
+                            - "null"
+                        durationMinutes:
+                          type: integer
+                        ageRating:
+                          type: string
+                        releaseDate:
+                          type:
+                            - string
+                            - "null"
+                        language:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - draft
+                            - published
+                            - archived
+                        genres:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              slug:
+                                type: string
+                            required:
+                              - id
+                              - name
+                              - slug
+                      required:
+                        - id
+                        - title
+                        - slug
+                        - synopsis
+                        - posterUrl
+                        - durationMinutes
+                        - ageRating
+                        - releaseDate
+                        - language
+                        - status
+                        - genres
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+        "422":
+          description: Tham số truy vấn không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/movies/{slug}:
+    get:
+      operationId: getPublishedMovieBySlug
+      tags:
+        - Movies
+      summary: Xem phim đã phát hành theo slug
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          required: true
+          name: slug
+          in: path
+      responses:
+        "200":
+          description: Thông tin phim công khai
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      title:
+                        type: string
+                      slug:
+                        type: string
+                      synopsis:
+                        type: string
+                      posterUrl:
+                        type:
+                          - string
+                          - "null"
+                      durationMinutes:
+                        type: integer
+                      ageRating:
+                        type: string
+                      releaseDate:
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - published
+                          - archived
+                      genres:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            name:
+                              type: string
+                            slug:
+                              type: string
+                          required:
+                            - id
+                            - name
+                            - slug
+                    required:
+                      - id
+                      - title
+                      - slug
+                      - synopsis
+                      - posterUrl
+                      - durationMinutes
+                      - ageRating
+                      - releaseDate
+                      - language
+                      - status
+                      - genres
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy phim
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/movies:
+    get:
+      operationId: listMoviesAdmin
+      tags:
+        - Movies
+      summary: Liệt kê phim trong trang quản trị
+      security: &a7
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: genreId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - draft
+              - published
+              - archived
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - title
+              - releaseDate
+              - createdAt
+            default: title
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách phim quản trị
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+                        slug:
+                          type: string
+                        synopsis:
+                          type: string
+                        posterUrl:
+                          type:
+                            - string
+                            - "null"
+                        durationMinutes:
+                          type: integer
+                        ageRating:
+                          type: string
+                        releaseDate:
+                          type:
+                            - string
+                            - "null"
+                        language:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - draft
+                            - published
+                            - archived
+                        genres:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              slug:
+                                type: string
+                            required:
+                              - id
+                              - name
+                              - slug
+                      required:
+                        - id
+                        - title
+                        - slug
+                        - synopsis
+                        - posterUrl
+                        - durationMinutes
+                        - ageRating
+                        - releaseDate
+                        - language
+                        - status
+                        - genres
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "403":
+          description: Không có quyền quản lý phim
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    post:
+      operationId: createMovie
+      tags:
+        - Movies
+      summary: Tạo phim mới
+      security: *a7
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                slug:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+                synopsis:
+                  type: string
+                  maxLength: 10000
+                  default: ""
+                posterUrl:
+                  anyOf:
+                    - type: string
+                      maxLength: 2048
+                      format: uri
+                    - type: string
+                      enum:
+                        - ""
+                    - type: "null"
+                  default: null
+                durationMinutes:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 600
+                ageRating:
+                  type: string
+                  minLength: 1
+                  maxLength: 16
+                  default: P
+                releaseDate:
+                  type:
+                    - string
+                    - "null"
+                  format: date
+                  default: null
+                language:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                status:
+                  type: string
+                  enum:
+                    - draft
+                    - published
+                    - archived
+                  default: draft
+                genreIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 20
+                  default: []
+              required:
+                - title
+                - slug
+                - durationMinutes
+                - language
+              additionalProperties: false
+      responses:
+        "201":
+          description: Phim đã được tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      title:
+                        type: string
+                      slug:
+                        type: string
+                      synopsis:
+                        type: string
+                      posterUrl:
+                        type:
+                          - string
+                          - "null"
+                      durationMinutes:
+                        type: integer
+                      ageRating:
+                        type: string
+                      releaseDate:
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - published
+                          - archived
+                      genres:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            name:
+                              type: string
+                            slug:
+                              type: string
+                          required:
+                            - id
+                            - name
+                            - slug
+                    required:
+                      - id
+                      - title
+                      - slug
+                      - synopsis
+                      - posterUrl
+                      - durationMinutes
+                      - ageRating
+                      - releaseDate
+                      - language
+                      - status
+                      - genres
+                required:
+                  - data
+        "409":
+          description: Slug phim đã được sử dụng
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Dữ liệu phim không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/movies/{id}:
+    get:
+      operationId: getMovieAdmin
+      tags:
+        - Movies
+      summary: Lấy chi tiết phim trong trang quản trị
+      security: *a7
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Thông tin phim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      title:
+                        type: string
+                      slug:
+                        type: string
+                      synopsis:
+                        type: string
+                      posterUrl:
+                        type:
+                          - string
+                          - "null"
+                      durationMinutes:
+                        type: integer
+                      ageRating:
+                        type: string
+                      releaseDate:
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - published
+                          - archived
+                      genres:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            name:
+                              type: string
+                            slug:
+                              type: string
+                          required:
+                            - id
+                            - name
+                            - slug
+                    required:
+                      - id
+                      - title
+                      - slug
+                      - synopsis
+                      - posterUrl
+                      - durationMinutes
+                      - ageRating
+                      - releaseDate
+                      - language
+                      - status
+                      - genres
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy phim
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    put:
+      operationId: updateMovie
+      tags:
+        - Movies
+      summary: Cập nhật phim
+      security: *a7
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                slug:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+                synopsis:
+                  type: string
+                  maxLength: 10000
+                  default: ""
+                posterUrl:
+                  anyOf:
+                    - type: string
+                      maxLength: 2048
+                      format: uri
+                    - type: string
+                      enum:
+                        - ""
+                    - type: "null"
+                  default: null
+                durationMinutes:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 600
+                ageRating:
+                  type: string
+                  minLength: 1
+                  maxLength: 16
+                  default: P
+                releaseDate:
+                  type:
+                    - string
+                    - "null"
+                  format: date
+                  default: null
+                language:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                status:
+                  type: string
+                  enum:
+                    - draft
+                    - published
+                    - archived
+                  default: draft
+                genreIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 20
+                  default: []
+              required:
+                - title
+                - slug
+                - durationMinutes
+                - language
+              additionalProperties: false
+      responses:
+        "200":
+          description: Phim đã được cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      title:
+                        type: string
+                      slug:
+                        type: string
+                      synopsis:
+                        type: string
+                      posterUrl:
+                        type:
+                          - string
+                          - "null"
+                      durationMinutes:
+                        type: integer
+                      ageRating:
+                        type: string
+                      releaseDate:
+                        type:
+                          - string
+                          - "null"
+                      language:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - published
+                          - archived
+                      genres:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            name:
+                              type: string
+                            slug:
+                              type: string
+                          required:
+                            - id
+                            - name
+                            - slug
+                    required:
+                      - id
+                      - title
+                      - slug
+                      - synopsis
+                      - posterUrl
+                      - durationMinutes
+                      - ageRating
+                      - releaseDate
+                      - language
+                      - status
+                      - genres
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy phim
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "409":
+          description: Slug phim đã được sử dụng
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Dữ liệu phim không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    delete:
+      operationId: archiveMovie
+      tags:
+        - Movies
+      summary: Lưu trữ phim
+      security: *a7
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Phim đã được lưu trữ
+        "404":
+          description: Không tìm thấy phim
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/cinemas:
+    get:
+      operationId: listActiveCinemas
+      tags:
+        - Cinemas
+      summary: Danh sách cụm rạp đang hoạt động
+      security: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            maxLength: 100
+          required: false
+          name: city
+          in: query
+        - schema:
+            type: string
+            enum:
+              - active
+              - inactive
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+              - city
+              - createdAt
+            default: name
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách cụm rạp có phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        slug:
+                          type: string
+                        address:
+                          type: string
+                        city:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - active
+                            - inactive
+                      required:
+                        - id
+                        - name
+                        - slug
+                        - address
+                        - city
+                        - status
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+  /api/v1/admin/cinemas:
+    get:
+      operationId: listCinemasAdmin
+      tags:
+        - Cinemas
+      summary: Tìm kiếm và lọc cụm rạp trong trang quản trị
+      security: &a8
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            maxLength: 100
+          required: false
+          name: city
+          in: query
+        - schema:
+            type: string
+            enum:
+              - active
+              - inactive
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+              - city
+              - createdAt
+            default: name
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách cụm rạp quản trị
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        slug:
+                          type: string
+                        address:
+                          type: string
+                        city:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - active
+                            - inactive
+                      required:
+                        - id
+                        - name
+                        - slug
+                        - address
+                        - city
+                        - status
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "403":
+          description: Không có quyền quản lý cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    post:
+      operationId: createCinema
+      tags:
+        - Cinemas
+      summary: Tạo cụm rạp
+      security: *a8
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 180
+                slug:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+                address:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                city:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - inactive
+                  default: active
+              required:
+                - name
+                - slug
+                - address
+                - city
+              additionalProperties: false
+      responses:
+        "201":
+          description: Cụm rạp đã được tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                      address:
+                        type: string
+                      city:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - inactive
+                    required:
+                      - id
+                      - name
+                      - slug
+                      - address
+                      - city
+                      - status
+                required:
+                  - data
+        "409":
+          description: Slug cụm rạp đã được sử dụng
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Dữ liệu cụm rạp không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/cinemas/{id}:
+    get:
+      operationId: getCinemaAdmin
+      tags:
+        - Cinemas
+      summary: Lấy chi tiết cụm rạp
+      security: *a8
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Thông tin cụm rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                      address:
+                        type: string
+                      city:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - inactive
+                    required:
+                      - id
+                      - name
+                      - slug
+                      - address
+                      - city
+                      - status
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    put:
+      operationId: updateCinema
+      tags:
+        - Cinemas
+      summary: Cập nhật cụm rạp
+      security: *a8
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 180
+                slug:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+                address:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                city:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - inactive
+                  default: active
+              required:
+                - name
+                - slug
+                - address
+                - city
+              additionalProperties: false
+      responses:
+        "200":
+          description: Cụm rạp đã được cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                      address:
+                        type: string
+                      city:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - inactive
+                    required:
+                      - id
+                      - name
+                      - slug
+                      - address
+                      - city
+                      - status
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "409":
+          description: Slug cụm rạp đã được sử dụng
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    delete:
+      operationId: deactivateCinema
+      tags:
+        - Cinemas
+      summary: Ngừng hoạt động cụm rạp
+      security: *a8
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Cụm rạp đã ngừng hoạt động
+        "404":
+          description: Không tìm thấy cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                  code:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/rooms:
+    get:
+      operationId: listRooms
+      tags:
+        - Rooms
+      summary: Tìm kiếm, lọc và phân trang phòng chiếu
+      security: &a9
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - active
+              - inactive
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+              - screenType
+              - createdAt
+            default: name
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách phòng chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        cinemaId:
+                          type: string
+                          format: uuid
+                        cinemaName:
+                          type: string
+                        name:
+                          type: string
+                        screenType:
+                          type: string
+                          enum:
+                            - standard
+                            - imax
+                        status:
+                          type: string
+                          enum:
+                            - active
+                            - inactive
+                        seatCount:
+                          type: integer
+                          minimum: 0
+                        seats:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              seatCode:
+                                type: string
+                                minLength: 1
+                                maxLength: 16
+                              rowLabel:
+                                type: string
+                                minLength: 1
+                                maxLength: 8
+                              colNumber:
+                                type: integer
+                                exclusiveMinimum: 0
+                              seatType:
+                                type: string
+                                enum:
+                                  - standard
+                                  - vip
+                                  - couple
+                              coupleGroup:
+                                type:
+                                  - string
+                                  - "null"
+                                minLength: 1
+                                maxLength: 16
+                                default: null
+                              isBlocked:
+                                type: boolean
+                                default: false
+                              id:
+                                type: string
+                                format: uuid
+                            required:
+                              - seatCode
+                              - rowLabel
+                              - colNumber
+                              - seatType
+                              - id
+                            additionalProperties: false
+                      required:
+                        - id
+                        - cinemaId
+                        - cinemaName
+                        - name
+                        - screenType
+                        - status
+                        - seatCount
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "403":
+          description: Không có quyền quản lý phòng chiếu
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    post:
+      operationId: createRoom
+      tags:
+        - Rooms
+      summary: Tạo phòng chiếu cùng sơ đồ ghế
+      security: *a9
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cinemaId:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                screenType:
+                  type: string
+                  enum:
+                    - standard
+                    - imax
+                  default: standard
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - inactive
+                  default: active
+                seats:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      seatCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 16
+                      rowLabel:
+                        type: string
+                        minLength: 1
+                        maxLength: 8
+                      colNumber:
+                        type: integer
+                        exclusiveMinimum: 0
+                      seatType:
+                        type: string
+                        enum:
+                          - standard
+                          - vip
+                          - couple
+                      coupleGroup:
+                        type:
+                          - string
+                          - "null"
+                        minLength: 1
+                        maxLength: 16
+                        default: null
+                      isBlocked:
+                        type: boolean
+                        default: false
+                    required:
+                      - seatCode
+                      - rowLabel
+                      - colNumber
+                      - seatType
+                    additionalProperties: false
+                  minItems: 1
+                  maxItems: 1000
+              required:
+                - cinemaId
+                - name
+                - seats
+              additionalProperties: false
+      responses:
+        "201":
+          description: Phòng và sơ đồ ghế đã được tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                      name:
+                        type: string
+                      screenType:
+                        type: string
+                        enum:
+                          - standard
+                          - imax
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - inactive
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                      seats:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            seatCode:
+                              type: string
+                              minLength: 1
+                              maxLength: 16
+                            rowLabel:
+                              type: string
+                              minLength: 1
+                              maxLength: 8
+                            colNumber:
+                              type: integer
+                              exclusiveMinimum: 0
+                            seatType:
+                              type: string
+                              enum:
+                                - standard
+                                - vip
+                                - couple
+                            coupleGroup:
+                              type:
+                                - string
+                                - "null"
+                              minLength: 1
+                              maxLength: 16
+                              default: null
+                            isBlocked:
+                              type: boolean
+                              default: false
+                            id:
+                              type: string
+                              format: uuid
+                          required:
+                            - seatCode
+                            - rowLabel
+                            - colNumber
+                            - seatType
+                            - id
+                          additionalProperties: false
+                    required:
+                      - id
+                      - cinemaId
+                      - cinemaName
+                      - name
+                      - screenType
+                      - status
+                      - seatCount
+                required:
+                  - data
+        "409":
+          description: Phòng bị trùng tên trong cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Dữ liệu phòng hoặc sơ đồ ghế không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/rooms/{id}:
+    get:
+      operationId: getRoom
+      tags:
+        - Rooms
+      summary: Xem phòng chiếu và sơ đồ ghế
+      security: *a9
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Chi tiết phòng chiếu và danh sách ghế
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                      name:
+                        type: string
+                      screenType:
+                        type: string
+                        enum:
+                          - standard
+                          - imax
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - inactive
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                      seats:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            seatCode:
+                              type: string
+                              minLength: 1
+                              maxLength: 16
+                            rowLabel:
+                              type: string
+                              minLength: 1
+                              maxLength: 8
+                            colNumber:
+                              type: integer
+                              exclusiveMinimum: 0
+                            seatType:
+                              type: string
+                              enum:
+                                - standard
+                                - vip
+                                - couple
+                            coupleGroup:
+                              type:
+                                - string
+                                - "null"
+                              minLength: 1
+                              maxLength: 16
+                              default: null
+                            isBlocked:
+                              type: boolean
+                              default: false
+                            id:
+                              type: string
+                              format: uuid
+                          required:
+                            - seatCode
+                            - rowLabel
+                            - colNumber
+                            - seatType
+                            - id
+                          additionalProperties: false
+                    required:
+                      - id
+                      - cinemaId
+                      - cinemaName
+                      - name
+                      - screenType
+                      - status
+                      - seatCount
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy phòng chiếu
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    put:
+      operationId: updateRoom
+      tags:
+        - Rooms
+      summary: Cập nhật phòng chiếu và sơ đồ ghế
+      security: *a9
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cinemaId:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                screenType:
+                  type: string
+                  enum:
+                    - standard
+                    - imax
+                  default: standard
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - inactive
+                  default: active
+                seats:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      seatCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 16
+                      rowLabel:
+                        type: string
+                        minLength: 1
+                        maxLength: 8
+                      colNumber:
+                        type: integer
+                        exclusiveMinimum: 0
+                      seatType:
+                        type: string
+                        enum:
+                          - standard
+                          - vip
+                          - couple
+                      coupleGroup:
+                        type:
+                          - string
+                          - "null"
+                        minLength: 1
+                        maxLength: 16
+                        default: null
+                      isBlocked:
+                        type: boolean
+                        default: false
+                    required:
+                      - seatCode
+                      - rowLabel
+                      - colNumber
+                      - seatType
+                    additionalProperties: false
+                  minItems: 1
+                  maxItems: 1000
+              required:
+                - cinemaId
+                - name
+                - seats
+              additionalProperties: false
+      responses:
+        "200":
+          description: Phòng chiếu đã được cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                      name:
+                        type: string
+                      screenType:
+                        type: string
+                        enum:
+                          - standard
+                          - imax
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - inactive
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                      seats:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            seatCode:
+                              type: string
+                              minLength: 1
+                              maxLength: 16
+                            rowLabel:
+                              type: string
+                              minLength: 1
+                              maxLength: 8
+                            colNumber:
+                              type: integer
+                              exclusiveMinimum: 0
+                            seatType:
+                              type: string
+                              enum:
+                                - standard
+                                - vip
+                                - couple
+                            coupleGroup:
+                              type:
+                                - string
+                                - "null"
+                              minLength: 1
+                              maxLength: 16
+                              default: null
+                            isBlocked:
+                              type: boolean
+                              default: false
+                            id:
+                              type: string
+                              format: uuid
+                          required:
+                            - seatCode
+                            - rowLabel
+                            - colNumber
+                            - seatType
+                            - id
+                          additionalProperties: false
+                    required:
+                      - id
+                      - cinemaId
+                      - cinemaName
+                      - name
+                      - screenType
+                      - status
+                      - seatCount
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy phòng chiếu
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "409":
+          description: Phòng đang được tham chiếu
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Dữ liệu phòng hoặc sơ đồ ghế không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    delete:
+      operationId: deactivateRoom
+      tags:
+        - Rooms
+      summary: Ngừng hoạt động phòng chiếu
+      security: *a9
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Phòng chiếu đã ngừng hoạt động
+        "404":
+          description: Không tìm thấy phòng chiếu
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/showtimes:
+    get:
+      operationId: listPublicShowtimes
+      tags:
+        - Showtimes
+      summary: Tìm suất chiếu đang mở bán
+      security: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: movieId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: roomId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - 2d
+              - 3d
+              - imax
+          required: false
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - scheduled
+              - on_sale
+              - started
+              - completed
+              - cancelled
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            format: date
+          required: false
+          name: dateFrom
+          in: query
+        - schema:
+            type: string
+            format: date
+          required: false
+          name: dateTo
+          in: query
+        - schema:
+            type: string
+            enum:
+              - startsAt
+              - movieTitle
+              - cinemaName
+            default: startsAt
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        cinemaId:
+                          type: string
+                          format: uuid
+                        cinemaName:
+                          type: string
+                        movieId:
+                          type: string
+                          format: uuid
+                        movieTitle:
+                          type: string
+                        roomId:
+                          type: string
+                          format: uuid
+                        roomName:
+                          type: string
+                        format:
+                          type: string
+                          enum:
+                            - 2d
+                            - 3d
+                            - imax
+                        startsAt:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - scheduled
+                            - on_sale
+                            - started
+                            - completed
+                            - cancelled
+                        seatCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - id
+                        - cinemaId
+                        - cinemaName
+                        - movieId
+                        - movieTitle
+                        - roomId
+                        - roomName
+                        - format
+                        - startsAt
+                        - status
+                        - seatCount
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+  /api/v1/admin/showtimes:
+    get:
+      operationId: listShowtimesAdmin
+      tags:
+        - Showtimes
+      summary: Tìm kiếm, lọc và phân trang suất chiếu
+      security: &a10
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: movieId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: roomId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - 2d
+              - 3d
+              - imax
+          required: false
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - scheduled
+              - on_sale
+              - started
+              - completed
+              - cancelled
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            format: date
+          required: false
+          name: dateFrom
+          in: query
+        - schema:
+            type: string
+            format: date
+          required: false
+          name: dateTo
+          in: query
+        - schema:
+            type: string
+            enum:
+              - startsAt
+              - movieTitle
+              - cinemaName
+            default: startsAt
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        cinemaId:
+                          type: string
+                          format: uuid
+                        cinemaName:
+                          type: string
+                        movieId:
+                          type: string
+                          format: uuid
+                        movieTitle:
+                          type: string
+                        roomId:
+                          type: string
+                          format: uuid
+                        roomName:
+                          type: string
+                        format:
+                          type: string
+                          enum:
+                            - 2d
+                            - 3d
+                            - imax
+                        startsAt:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - scheduled
+                            - on_sale
+                            - started
+                            - completed
+                            - cancelled
+                        seatCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - id
+                        - cinemaId
+                        - cinemaName
+                        - movieId
+                        - movieTitle
+                        - roomId
+                        - roomName
+                        - format
+                        - startsAt
+                        - status
+                        - seatCount
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+        "403":
+          description: Không có quyền trên cụm rạp
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    post:
+      operationId: createShowtime
+      tags:
+        - Showtimes
+      summary: Lập suất chiếu và chụp giá vé theo sơ đồ ghế
+      security: *a10
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cinemaId:
+                  type: string
+                  format: uuid
+                movieId:
+                  type: string
+                  format: uuid
+                roomId:
+                  type: string
+                  format: uuid
+                format:
+                  type: string
+                  enum:
+                    - 2d
+                    - 3d
+                    - imax
+                startsAt:
+                  type: string
+                  format: date-time
+                status:
+                  type: string
+                  enum:
+                    - scheduled
+                    - on_sale
+                  default: scheduled
+              required:
+                - cinemaId
+                - movieId
+                - roomId
+                - format
+                - startsAt
+              additionalProperties: false
+      responses:
+        "201":
+          description: Suất chiếu đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                      movieId:
+                        type: string
+                        format: uuid
+                      movieTitle:
+                        type: string
+                      roomId:
+                        type: string
+                        format: uuid
+                      roomName:
+                        type: string
+                      format:
+                        type: string
+                        enum:
+                          - 2d
+                          - 3d
+                          - imax
+                      startsAt:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - scheduled
+                          - on_sale
+                          - started
+                          - completed
+                          - cancelled
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - id
+                      - cinemaId
+                      - cinemaName
+                      - movieId
+                      - movieTitle
+                      - roomId
+                      - roomName
+                      - format
+                      - startsAt
+                      - status
+                      - seatCount
+                required:
+                  - data
+        "422":
+          description: Phim, phòng hoặc bảng giá không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/showtimes/{id}:
+    put:
+      operationId: updateShowtime
+      tags:
+        - Showtimes
+      summary: Sửa suất chiếu chưa mở bán
+      security: *a10
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cinemaId:
+                  type: string
+                  format: uuid
+                movieId:
+                  type: string
+                  format: uuid
+                roomId:
+                  type: string
+                  format: uuid
+                format:
+                  type: string
+                  enum:
+                    - 2d
+                    - 3d
+                    - imax
+                startsAt:
+                  type: string
+                  format: date-time
+                status:
+                  type: string
+                  enum:
+                    - scheduled
+                    - on_sale
+                  default: scheduled
+              required:
+                - cinemaId
+                - movieId
+                - roomId
+                - format
+                - startsAt
+              additionalProperties: false
+      responses:
+        "200":
+          description: Suất chiếu đã cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                      movieId:
+                        type: string
+                        format: uuid
+                      movieTitle:
+                        type: string
+                      roomId:
+                        type: string
+                        format: uuid
+                      roomName:
+                        type: string
+                      format:
+                        type: string
+                        enum:
+                          - 2d
+                          - 3d
+                          - imax
+                      startsAt:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - scheduled
+                          - on_sale
+                          - started
+                          - completed
+                          - cancelled
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - id
+                      - cinemaId
+                      - cinemaName
+                      - movieId
+                      - movieTitle
+                      - roomId
+                      - roomName
+                      - format
+                      - startsAt
+                      - status
+                      - seatCount
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy suất chiếu
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "409":
+          description: Suất đã có đặt chỗ hoặc không còn ở trạng thái scheduled
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    delete:
+      operationId: cancelShowtime
+      tags:
+        - Showtimes
+      summary: Hủy suất chiếu
+      security: *a10
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Suất chiếu đã hủy
+        "409":
+          description: Suất có đặt chỗ hoặc ghế đang được giữ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/showtimes/{id}/status:
+    patch:
+      operationId: changeShowtimeStatus
+      tags:
+        - Showtimes
+      summary: Chuyển trạng thái theo vòng đời suất chiếu
+      security: *a10
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - scheduled
+                    - on_sale
+                    - started
+                    - completed
+                    - cancelled
+              required:
+                - status
+              additionalProperties: false
+      responses:
+        "200":
+          description: Trạng thái đã cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                      movieId:
+                        type: string
+                        format: uuid
+                      movieTitle:
+                        type: string
+                      roomId:
+                        type: string
+                        format: uuid
+                      roomName:
+                        type: string
+                      format:
+                        type: string
+                        enum:
+                          - 2d
+                          - 3d
+                          - imax
+                      startsAt:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - scheduled
+                          - on_sale
+                          - started
+                          - completed
+                          - cancelled
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - id
+                      - cinemaId
+                      - cinemaName
+                      - movieId
+                      - movieTitle
+                      - roomId
+                      - roomName
+                      - format
+                      - startsAt
+                      - status
+                      - seatCount
+                required:
+                  - data
+        "409":
+          description: Chuyển trạng thái không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/pricing:
+    get:
+      operationId: listPricingRules
+      tags:
+        - Pricing
+      summary: Lọc và phân trang bảng giá theo cụm rạp, định dạng, loại ghế
+      security: &a11
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - 2d
+              - 3d
+              - imax
+          required: false
+          name: format
+          in: query
+        - schema:
+            type: string
+            enum:
+              - standard
+              - vip
+              - couple
+          required: false
+          name: seatType
+          in: query
+        - schema:
+            type: string
+            enum:
+              - cinemaName
+              - format
+              - seatType
+              - unitPrice
+            default: cinemaName
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách bảng giá
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        cinemaId:
+                          type: string
+                          format: uuid
+                        format:
+                          type: string
+                          enum:
+                            - 2d
+                            - 3d
+                            - imax
+                        seatType:
+                          type: string
+                          enum:
+                            - standard
+                            - vip
+                            - couple
+                        unitPrice:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000000
+                        id:
+                          type: string
+                          format: uuid
+                        cinemaName:
+                          type: string
+                      required:
+                        - cinemaId
+                        - format
+                        - seatType
+                        - unitPrice
+                        - id
+                        - cinemaName
+                      additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+    post:
+      operationId: createPricingRule
+      tags:
+        - Pricing
+      summary: Tạo đơn giá ghế theo cụm rạp và định dạng
+      security: *a11
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cinemaId:
+                  type: string
+                  format: uuid
+                format:
+                  type: string
+                  enum:
+                    - 2d
+                    - 3d
+                    - imax
+                seatType:
+                  type: string
+                  enum:
+                    - standard
+                    - vip
+                    - couple
+                unitPrice:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+              required:
+                - cinemaId
+                - format
+                - seatType
+                - unitPrice
+              additionalProperties: false
+      responses:
+        "201":
+          description: Đơn giá đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      format:
+                        type: string
+                        enum:
+                          - 2d
+                          - 3d
+                          - imax
+                      seatType:
+                        type: string
+                        enum:
+                          - standard
+                          - vip
+                          - couple
+                      unitPrice:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                    required:
+                      - cinemaId
+                      - format
+                      - seatType
+                      - unitPrice
+                      - id
+                      - cinemaName
+                    additionalProperties: false
+                required:
+                  - data
+        "409":
+          description: Đơn giá cho tổ hợp này đã tồn tại
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Cụm rạp không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/pricing/{id}:
+    put:
+      operationId: updatePricingRule
+      tags:
+        - Pricing
+      summary: Cập nhật đơn giá
+      security: *a11
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cinemaId:
+                  type: string
+                  format: uuid
+                format:
+                  type: string
+                  enum:
+                    - 2d
+                    - 3d
+                    - imax
+                seatType:
+                  type: string
+                  enum:
+                    - standard
+                    - vip
+                    - couple
+                unitPrice:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+              required:
+                - cinemaId
+                - format
+                - seatType
+                - unitPrice
+              additionalProperties: false
+      responses:
+        "200":
+          description: Đơn giá đã cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      cinemaId:
+                        type: string
+                        format: uuid
+                      format:
+                        type: string
+                        enum:
+                          - 2d
+                          - 3d
+                          - imax
+                      seatType:
+                        type: string
+                        enum:
+                          - standard
+                          - vip
+                          - couple
+                      unitPrice:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      id:
+                        type: string
+                        format: uuid
+                      cinemaName:
+                        type: string
+                    required:
+                      - cinemaId
+                      - format
+                      - seatType
+                      - unitPrice
+                      - id
+                      - cinemaName
+                    additionalProperties: false
+                required:
+                  - data
+        "404":
+          description: Không tìm thấy đơn giá
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "409":
+          description: Đơn giá bị trùng
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+    delete:
+      operationId: deletePricingRule
+      tags:
+        - Pricing
+      summary: Xóa đơn giá
+      security: *a11
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Đơn giá đã xóa
+        "404":
+          description: Không tìm thấy đơn giá
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
   /healthz:
     get:
       operationId: getHealthz
@@ -2930,7 +6687,7 @@ paths:
       tags:
         - Auth
       summary: Lấy thông tin hồ sơ người dùng đang đăng nhập
-      security: &a7
+      security: &a12
         - bearerAuth: []
       responses:
         "200":
@@ -3029,7 +6786,7 @@ paths:
       tags:
         - Auth
       summary: Cập nhật họ tên và số điện thoại cá nhân
-      security: *a7
+      security: *a12
       requestBody:
         content:
           application/json:
@@ -3176,7 +6933,7 @@ paths:
       tags:
         - Auth
       summary: Đổi mật khẩu và thu hồi toàn bộ Refresh Token cũ
-      security: *a7
+      security: *a12
       requestBody:
         content:
           application/json:
@@ -3280,7 +7037,7 @@ paths:
       tags:
         - Users
       summary: Danh sách người dùng có phân trang, tìm kiếm và lọc (Admin)
-      security: *a7
+      security: *a12
       parameters:
         - schema:
             type: integer
@@ -3525,7 +7282,7 @@ paths:
       tags:
         - Users
       summary: Tạo tài khoản nhân viên, quản lý rạp hoặc quản trị viên (Admin)
-      security: *a7
+      security: *a12
       requestBody:
         content:
           application/json:
@@ -3763,7 +7520,7 @@ paths:
       tags:
         - Users
       summary: Xem chi tiết người dùng theo ID (Admin)
-      security: *a7
+      security: *a12
       parameters:
         - schema:
             type: string
@@ -3930,7 +7687,7 @@ paths:
       tags:
         - Users
       summary: Cập nhật vai trò, cụm rạp hoặc khóa/mở khóa tài khoản (Admin)
-      security: *a7
+      security: *a12
       parameters:
         - schema:
             type: string
@@ -4191,7 +7948,7 @@ paths:
       tags:
         - Reports
       summary: Thống kê tổng quan doanh thu, vé bán, tỉ lệ lấp đầy (Admin/Manager)
-      security: *a7
+      security: *a12
       parameters:
         - schema:
             type: string
@@ -4367,7 +8124,7 @@ paths:
       tags:
         - Reports
       summary: Thống kê doanh thu theo thời gian, phim và cụm rạp (Admin/Manager)
-      security: *a7
+      security: *a12
       parameters:
         - schema:
             type: string
@@ -4534,7 +8291,7 @@ paths:
       tags:
         - Reports
       summary: Thống kê tỉ lệ lấp đầy theo cụm rạp và phim (Admin/Manager)
-      security: *a7
+      security: *a12
       parameters:
         - schema:
             type: string
