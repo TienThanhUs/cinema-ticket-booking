@@ -56,7 +56,7 @@ export async function createSeatHold(
   if (!showtime) {
     throw new HttpError(404, 'Không tìm thấy suất chiếu');
   }
-  if (showtime.status !== 'scheduled') {
+  if (!['scheduled', 'on_sale'].includes(showtime.status)) {
     throw new HttpError(409, 'Suất chiếu không còn mở bán vé');
   }
 

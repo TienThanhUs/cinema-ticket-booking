@@ -86,7 +86,7 @@ export function createTicketDelivery(
     const row = await db.transaction(async (trx) => {
       const candidate = await trx('ticket_deliveries')
         .whereIn('status', ['pending', 'sending'])
-        .where('retry_at', '<=', new Date())
+        .where('retry_at', '<=', trx.fn.now())
         .orderBy('retry_at', 'asc')
         .forUpdate()
         .skipLocked()

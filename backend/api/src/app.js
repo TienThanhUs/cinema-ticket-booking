@@ -18,10 +18,31 @@ import { db as defaultDb } from './database.js';
 import { createNotificationClient } from './lib/notificationClient.js';
 import { createAuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createCinemasRepository } from './modules/cinemas/cinemas.repository.js';
+import {
+  createAdminCinemasRouter,
+  createPublicCinemasRouter,
+} from './modules/cinemas/cinemas.routes.js';
+import { createRoomsRepository } from './modules/rooms/rooms.repository.js';
+import { createAdminRoomsRouter } from './modules/rooms/rooms.routes.js';
+import { createShowtimesRepository } from './modules/showtimes/showtimes.repository.js';
+import {
+  createAdminShowtimesRouter,
+  createPublicShowtimesRouter,
+} from './modules/showtimes/showtimes.routes.js';
+import { createPricingRepository } from './modules/pricing/pricing.repository.js';
+import { createAdminPricingRouter } from './modules/pricing/pricing.routes.js';
 import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
 import { mountConcessions } from './modules/concessions.js';
 import { createReportsRepository } from './modules/reports/reports.repository.js';
 import { createReportsRouter } from './modules/reports/reports.routes.js';
+import { createMoviesRepository } from './modules/movies/movies.repository.js';
+import { createMovieShareRouter } from './modules/movies/movie-share.routes.js';
+import {
+  createAdminMoviesRouter,
+  createPublicGenresRouter,
+  createPublicMoviesRouter,
+} from './modules/movies/movies.routes.js';
 import { createSeatBookingCheckoutAdapter } from './modules/seat-booking/checkout-adapter.js';
 import { mountSeatBooking } from './modules/seat-booking/routes.js';
 import { createUsersRepository } from './modules/users/users.repository.js';
@@ -75,6 +96,11 @@ export function createApp({
   authRepo = createAuthRepository(db),
   usersRepo = createUsersRepository(db),
   reportsRepo = createReportsRepository(db),
+  moviesRepo = createMoviesRepository(db),
+  cinemasRepo = createCinemasRepository(db),
+  roomsRepo = createRoomsRepository(db),
+  showtimesRepo = createShowtimesRepository(db),
+  pricingRepo = createPricingRepository(db),
   notificationClient = createNotificationClient({ logger }),
   dbHealthCheck = async () => {
     await db.raw('SELECT 1');
@@ -195,9 +221,26 @@ export function createApp({
   );
   app.use('/api/v1/users', createUsersRouter({ usersRepo }));
   app.use('/api/v1/reports', createReportsRouter({ reportsRepo }));
+  app.use('/api/v1/movies', createPublicMoviesRouter({ moviesRepo }));
+  app.use('/api/v1/share/movies', createMovieShareRouter({ moviesRepo }));
+  app.use('/api/v1/genres', createPublicGenresRouter({ moviesRepo }));
+  app.use('/api/v1/admin/movies', createAdminMoviesRouter({ moviesRepo }));
+  app.use('/api/v1/cinemas', createPublicCinemasRouter({ cinemasRepo }));
+  app.use('/api/v1/admin/cinemas', createAdminCinemasRouter({ cinemasRepo }));
+  app.use('/api/v1/admin/rooms', createAdminRoomsRouter({ roomsRepo }));
+  app.use('/api/v1/showtimes', createPublicShowtimesRouter({ showtimesRepo }));
+  app.use('/api/v1/admin/showtimes', createAdminShowtimesRouter({ showtimesRepo }));
+  app.use('/api/v1/admin/pricing', createAdminPricingRouter({ pricingRepo }));
 
   mountConcessions(app, { db, identity });
-  mountCheckout(app, { db, identity, booking: bookingAdapter, secureCookies, allowedOrigins, demo });
+  mountCheckout(app, {
+    db,
+    identity,
+    booking: bookingAdapter,
+    secureCookies,
+    allowedOrigins,
+    demo,
+  });
   mountSeatBooking(app, { db, env, secureCookies, holdRateLimitMax });
 
   if (typeof extraRoutes === 'function') {
