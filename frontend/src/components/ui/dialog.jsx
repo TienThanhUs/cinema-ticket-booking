@@ -2,7 +2,14 @@ import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function Dialog({ open, onOpenChange, children, className, hideCloseButton = false }) {
+export function Dialog({
+  open,
+  onOpenChange,
+  children,
+  className,
+  labelledBy,
+  hideCloseButton = false,
+}) {
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event) => {
@@ -28,6 +35,7 @@ export function Dialog({ open, onOpenChange, children, className, hideCloseButto
       <div
         role="dialog"
         aria-modal="true"
+        aria-labelledby={labelledBy}
         className={cn(
           'relative w-full max-w-lg rounded-none border border-foreground bg-card p-6 text-card-foreground',
           className

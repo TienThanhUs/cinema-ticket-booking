@@ -40,6 +40,13 @@ const CheckinPage = lazy(() => import('@/features/checkin/CheckinPage'));
 const ConcessionsAdminPage = lazy(() =>
   import('./features/checkout/concessions-admin.jsx').then((m) => ({ default: m.Component }))
 );
+const MoviesManagementPage = lazy(() => import('@/features/movies/pages/MoviesManagementPage'));
+const CinemasManagementPage = lazy(() => import('@/features/cinemas/pages/CinemasManagementPage'));
+const RoomsManagementPage = lazy(() => import('@/features/rooms/pages/RoomsManagementPage'));
+const ShowtimesManagementPage = lazy(
+  () => import('@/features/showtimes/pages/ShowtimesManagementPage')
+);
+const PricingManagementPage = lazy(() => import('@/features/pricing/pages/PricingManagementPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -162,7 +169,7 @@ const router = createBrowserRouter([
           { path: 'reports', element: withSuspense(<ReportsDashboardPage />) },
           {
             path: 'showtimes',
-            element: withSuspense(<PlaceholderPage title="Quản lý suất chiếu" />),
+            element: withSuspense(<ShowtimesManagementPage />),
           },
           {
             path: 'bookings',
@@ -178,11 +185,12 @@ const router = createBrowserRouter([
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
           { path: 'users', element: withSuspense(<UsersManagementPage />) },
+          { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'concessions', element: withSuspense(<ConcessionsAdminPage />) },
-          { path: 'movies', element: withSuspense(<PlaceholderPage title="Quản lý phim" />) },
-          { path: 'cinemas', element: withSuspense(<PlaceholderPage title="Quản lý cụm rạp" />) },
-          { path: 'rooms', element: withSuspense(<PlaceholderPage title="Quản lý phòng chiếu" />) },
-          { path: 'pricing', element: withSuspense(<PlaceholderPage title="Quản lý bảng giá" />) },
+          { path: 'movies', element: withSuspense(<MoviesManagementPage />) },
+          { path: 'cinemas', element: withSuspense(<CinemasManagementPage />) },
+          { path: 'rooms', element: withSuspense(<RoomsManagementPage />) },
+          { path: 'pricing', element: withSuspense(<PricingManagementPage />) },
         ],
       },
       {

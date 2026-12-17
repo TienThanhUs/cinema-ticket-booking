@@ -28,9 +28,19 @@ import {
 extendZodWithOpenApi(z);
 const { registerCheckoutOpenApi } = await import('./checkout-openapi.js');
 const { registerSeatBookingOpenApi } = await import('../modules/seat-booking/openapi.js');
+const { registerMovieOpenApi } = await import('../modules/movies/openapi.js');
+const { registerCinemaOpenApi } = await import('../modules/cinemas/openapi.js');
+const { registerRoomOpenApi } = await import('../modules/rooms/openapi.js');
+const { registerShowtimeOpenApi } = await import('../modules/showtimes/openapi.js');
+const { registerPricingOpenApi } = await import('../modules/pricing/openapi.js');
 const registry = new OpenAPIRegistry();
 registerCheckoutOpenApi(registry);
 registerSeatBookingOpenApi(registry);
+registerMovieOpenApi(registry);
+registerCinemaOpenApi(registry);
+registerRoomOpenApi(registry);
+registerShowtimeOpenApi(registry);
+registerPricingOpenApi(registry);
 
 registry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',
@@ -538,7 +548,7 @@ const document = generator.generateDocument({
     title: 'Cinema Ticket Booking API',
     version: '0.2.0',
     description:
-      'Đặc tả OpenAPI 3.1 sinh tự động từ Zod schemas cho hệ thống đặt vé xem phim (Auth, Users, Reports, Concessions, Checkout & Internal Services).',
+      'Đặc tả OpenAPI 3.1 sinh tự động từ Zod schemas cho hệ thống đặt vé xem phim (Auth, Users, Reports, Movies, Cinemas, Rooms, Concessions, Checkout & Internal Services).',
     license: {
       name: 'MIT',
       identifier: 'MIT',

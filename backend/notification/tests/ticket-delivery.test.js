@@ -68,6 +68,26 @@ describeDb('ticket delivery with notification test database', () => {
     expect(await delivery.deliverNext()).toBe(false);
   });
 
+  it('uses the database clock when selecting a newly accepted delivery', async () => {
+    const ticket = event();
+    const delivery = createTicketDelivery(db, {
+      transport: { sendMail: vi.fn().mockResolvedValue({ accepted: [ticket.contact.email] }) },
+    });
+    await delivery.acceptTicket(ticket);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(0));
+    try {
+      expect(await delivery.deliverNext()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect((await db('ticket_deliveries').where('event_id', ticket.eventId).first()).status).toBe(
+      'delivered'
+    );
+  });
+
   it('retains failed sends for retry without acknowledging delivery', async () => {
     const sendMail = vi
       .fn()
