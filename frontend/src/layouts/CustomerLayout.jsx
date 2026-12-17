@@ -10,7 +10,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAuthActions, useAuthState } from '@/features/auth/useAuth';
@@ -38,7 +38,10 @@ export default function CustomerLayout() {
   const { status, user } = useAuthState();
   const { logout } = useAuthActions();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const hideMobileBottomNav =
+    /^\/showtimes\/[^/]+\/seats/.test(pathname) || pathname.startsWith('/checkout');
 
   const isAuthenticated = status === 'authenticated' && Boolean(user);
   const canAccessAdmin = isAuthenticated && ADMIN_ROLES.includes(user.role);
@@ -257,11 +260,12 @@ export default function CustomerLayout() {
         </div>
       </footer>
 
-      {/* Mobile Fixed Bottom Navigation Bar (AEON Beta style) */}
-      <nav
-        aria-label="Điều hướng nhanh di động"
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-white md:hidden"
-      >
+      {/* Mobile Fixed Bottom Navigation Bar (hidden on focused seat/checkout steps) */}
+      {!hideMobileBottomNav && (
+        <nav
+          aria-label="Điều hướng nhanh di động"
+          className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-white md:hidden"
+        >
         <NavLink to="/" end className={mobileBottomClass}>
           <Home className="h-4 w-4" aria-hidden="true" />
           <span>Trang chủ</span>
@@ -283,6 +287,7 @@ export default function CustomerLayout() {
           <span>{isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}</span>
         </NavLink>
       </nav>
+      )}
     </div>
   );
 }

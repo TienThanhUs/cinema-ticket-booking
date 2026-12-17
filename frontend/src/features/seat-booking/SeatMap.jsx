@@ -95,6 +95,18 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  const legendPrices = useMemo(() => {
+    const prices = {};
+    for (const row of rows) {
+      for (const item of row.items) {
+        if (prices[item.seatType] === undefined) {
+          prices[item.seatType] = item.price;
+        }
+      }
+    }
+    return prices;
+  }, [rows]);
+
   function handleKeyDown(event, rowIndex, colIndex) {
     const keyMoves = {
       ArrowLeft: [0, -1],
@@ -146,6 +158,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
             )}
           />
           Thường
+          {legendPrices.standard !== undefined && ` (${formatCurrency(legendPrices.standard)})`}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -157,6 +170,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
             <Crown className="h-3 w-3" aria-hidden="true" />
           </span>
           VIP
+          {legendPrices.vip !== undefined && ` (${formatCurrency(legendPrices.vip)})`}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
@@ -168,6 +182,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
             <Heart className="h-3 w-3" aria-hidden="true" />
           </span>
           Đôi
+          {legendPrices.couple !== undefined && ` (${formatCurrency(legendPrices.couple)})`}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
