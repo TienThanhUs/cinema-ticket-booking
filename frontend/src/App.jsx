@@ -37,6 +37,9 @@ const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDeta
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
 const ReportsDashboardPage = lazy(() => import('@/features/reports/pages/ReportsDashboardPage'));
 const CheckinPage = lazy(() => import('@/features/checkin/CheckinPage'));
+const ConcessionsAdminPage = lazy(() =>
+  import('./features/checkout/concessions-admin.jsx').then((m) => ({ default: m.Component }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -56,7 +59,6 @@ const router = createBrowserRouter([
   ...(import.meta.env.VITE_CHECKOUT_DEMO === 'true'
     ? [{ path: '/demo/checkout', lazy: () => import('./features/checkout/demo.jsx') }]
     : []),
-  { path: '/admin/concessions', lazy: () => import('./features/checkout/concessions-admin.jsx') },
   {
     path: '/',
     HydrateFallback: AuthLoadingFallback,
@@ -176,6 +178,7 @@ const router = createBrowserRouter([
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
           { path: 'users', element: withSuspense(<UsersManagementPage />) },
+          { path: 'concessions', element: withSuspense(<ConcessionsAdminPage />) },
           { path: 'movies', element: withSuspense(<PlaceholderPage title="Quản lý phim" />) },
           { path: 'cinemas', element: withSuspense(<PlaceholderPage title="Quản lý cụm rạp" />) },
           { path: 'rooms', element: withSuspense(<PlaceholderPage title="Quản lý phòng chiếu" />) },
