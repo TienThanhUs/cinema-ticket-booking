@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
+import { seedCatalogIds } from './02_catalog.js';
 
-const DEMO_CINEMA_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const DEMO_CINEMA_ID = seedCatalogIds.cinemas.dongKhoi;
 
 export async function seed(knex) {
   const passwordHash = await bcrypt.hash('Password123', 10);
@@ -22,7 +23,7 @@ export async function seed(knex) {
       id: '10000000-0000-4000-8000-000000000002',
       email: 'manager@cinema.vn',
       password_hash: passwordHash,
-      full_name: 'Quản Lý Rạp Quận 1',
+      full_name: 'Quản Lý Rạp Vincom Đồng Khởi',
       phone: '0902222222',
       role: 'manager',
       cinema_id: DEMO_CINEMA_ID,
@@ -53,5 +54,5 @@ export async function seed(knex) {
     },
   ];
 
-  await knex('users').insert(demoUsers).onConflict('email').ignore();
+  await knex('users').insert(demoUsers).onConflict('email').merge(['cinema_id', 'full_name']);
 }

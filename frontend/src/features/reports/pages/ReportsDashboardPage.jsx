@@ -30,12 +30,23 @@ export default function ReportsDashboardPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [groupBy, setGroupBy] = useState('day');
+  const [cinemaId, setCinemaId] = useState('');
+
+  const { data: cinemasRes } = useQuery({
+    queryKey: ['admin-cinemas-options'],
+    queryFn: () => apiFetch('/api/v1/admin/cinemas?pageSize=100'),
+    enabled: !isManager,
+    staleTime: 5 * 60_000,
+  });
+  const cinemas = cinemasRes?.data || [];
 
   const queryParams = new URLSearchParams({ groupBy });
   if (from) queryParams.set('from', from);
   if (to) queryParams.set('to', to);
   if (isManager && user?.cinemaId) {
     queryParams.set('cinemaId', user.cinemaId);
+  } else if (cinemaId) {
+    queryParams.set('cinemaId', cinemaId);
   }
   const qs = queryParams.toString();
 
@@ -84,7 +95,7 @@ export default function ReportsDashboardPage() {
       {/* Filters */}
       <Card>
         <CardContent className="pt-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1.5">
               <Label htmlFor="report-from">Từ ngày</Label>
               <Input
@@ -115,6 +126,23 @@ export default function ReportsDashboardPage() {
                 <option value="month">Theo tháng</option>
               </Select>
             </div>
+            {!isManager && (
+              <div className="space-y-1.5">
+                <Label htmlFor="report-cinema">Cụm rạp</Label>
+                <Select
+                  id="report-cinema"
+                  value={cinemaId}
+                  onChange={(e) => setCinemaId(e.target.value)}
+                >
+                  <option value="">Tất cả cụm rạp</option>
+                  {cinemas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div className="flex items-end">
               <Button
                 variant="outline"
@@ -123,6 +151,7 @@ export default function ReportsDashboardPage() {
                   setFrom('');
                   setTo('');
                   setGroupBy('day');
+                  setCinemaId('');
                 }}
               >
                 Đặt lại bộ lọc

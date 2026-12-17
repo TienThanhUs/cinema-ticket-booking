@@ -63,6 +63,15 @@ export default function UsersManagementPage() {
     queryFn: () => apiFetch(`/api/v1/users?${queryParams.toString()}`),
   });
 
+  const { data: cinemasRes } = useQuery({
+    queryKey: ['admin-cinemas-options'],
+    queryFn: () => apiFetch('/api/v1/admin/cinemas?pageSize=100'),
+    staleTime: 5 * 60_000,
+  });
+
+  const cinemas = cinemasRes?.data || [];
+  const cinemaNameById = new Map(cinemas.map((c) => [c.id, c.name]));
+
   const createMutation = useMutation({
     mutationFn: (payload) =>
       apiFetch('/api/v1/users', {
@@ -236,7 +245,14 @@ export default function UsersManagementPage() {
                         <TableCell className="font-medium">{u.fullName}</TableCell>
                         <TableCell>{u.email}</TableCell>
                         <TableCell>
-                          <Badge variant="outline">{ROLE_LABELS[u.role] || u.role}</Badge>
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge variant="outline">{ROLE_LABELS[u.role] || u.role}</Badge>
+                            {u.cinemaId && (
+                              <span className="text-xs text-muted-foreground">
+                                {cinemaNameById.get(u.cinemaId) || u.cinemaId}
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Badge variant={u.isActive ? 'success' : 'destructive'}>
@@ -318,6 +334,7 @@ export default function UsersManagementPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         user={editingUser}
+        cinemas={cinemas}
         onSubmitUser={(payload) =>
           editingUser
             ? updateMutation.mutateAsync({ id: editingUser.id, payload })
