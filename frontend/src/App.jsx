@@ -32,6 +32,7 @@ const BookingLookupPage = lazy(() =>
 );
 
 const SeatSelectionPage = lazy(() => import('@/features/seat-booking/SeatSelectionPage'));
+const PublicShowtimesPage = lazy(() => import('@/features/showtimes/pages/PublicShowtimesPage'));
 const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDetailPage'));
 
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
@@ -102,12 +103,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'showtimes',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Lịch chiếu theo rạp"
-            description="Lọc suất chiếu theo cụm rạp, ngày, định dạng 2D/3D/IMAX và khung giờ (Phần 2)."
-          />
-        ),
+        element: withSuspense(<PublicShowtimesPage />),
       },
       {
         path: 'movies/:id',
