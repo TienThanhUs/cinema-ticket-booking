@@ -51,7 +51,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
     await db('seat_holds').del();
     await db('showtimes')
       .where('id', SHOWTIME_ID)
-      .update({ starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000), status: 'scheduled' });
+      .update({ starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000), status: 'on_sale' });
 
     const seats = await db('showtime_seats').where('showtime_id', SHOWTIME_ID).select('*');
     seatsByCode = new Map(seats.map((s) => [s.seat_code, s]));

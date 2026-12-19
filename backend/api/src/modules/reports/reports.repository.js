@@ -218,26 +218,30 @@ export function createReportsRepository(db = defaultDb) {
           .join('movies as m', 's.movie_id', 'm.id')
           .join('rooms as r', 's.room_id', 'r.id')
           .join('cinemas as c', 'r.cinema_id', 'c.id')
-          .where('b.status', 'confirmed');
+          .where('b.status', 'paid');
 
-        if (filters.from) query.where('s.start_time', '>=', `${filters.from}T00:00:00+07:00`);
-        if (filters.to) query.where('s.start_time', '<=', `${filters.to}T23:59:59+07:00`);
+        if (filters.from) query.where('s.starts_at', '>=', `${filters.from}T00:00:00+07:00`);
+        if (filters.to) query.where('s.starts_at', '<=', `${filters.to}T23:59:59+07:00`);
         if (filters.cinemaId) query.where('c.id', filters.cinemaId);
         if (filters.movieId) query.where('m.id', filters.movieId);
 
         const rows = await query
           .select(
-            db.raw("TO_CHAR(s.start_time AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') as date"),
+            db.raw("TO_CHAR(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') as date"),
             'c.id as cinemaId',
             'c.name as cinemaName',
             'm.id as movieId',
             'm.title as movieTitle',
             db.raw('COALESCE(SUM(b.total_amount), 0)::int as revenue'),
-            db.raw('COALESCE(SUM(b.seat_count), 0)::int as "ticketsSold"'),
+            db.raw(
+              'COALESCE(SUM((SELECT COUNT(*) FROM booking_seats bs WHERE bs.booking_id = b.id AND bs.is_active = true)), 0)::int as "ticketsSold"'
+            ),
             db.raw('COUNT(b.id)::int as "bookingsCount"'),
-            db.raw('COALESCE(MAX(r.capacity), 0)::int as "totalSeats"')
+            db.raw(
+              'COALESCE((SELECT COUNT(*) FROM room_seats rs WHERE rs.room_id = r.id AND rs.is_blocked = false), 0)::int as "totalSeats"'
+            )
           )
-          .groupBy('date', 'c.id', 'c.name', 'm.id', 'm.title');
+          .groupBy('date', 'c.id', 'c.name', 'm.id', 'm.title', 'r.id');
 
         return {
           ...aggregateRecords(rows, filters),

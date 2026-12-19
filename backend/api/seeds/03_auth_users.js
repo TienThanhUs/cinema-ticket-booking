@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
+import { seedCatalogIds } from './02_catalog.js';
 
-const DEMO_CINEMA_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const DEMO_CINEMA_ID = seedCatalogIds.cinemas.dongKhoi;
 
 export async function seed(knex) {
   const passwordHash = await bcrypt.hash('Password123', 10);
@@ -53,5 +54,8 @@ export async function seed(knex) {
     },
   ];
 
-  await knex('users').insert(demoUsers).onConflict('email').ignore();
+  await knex('users')
+    .insert(demoUsers)
+    .onConflict('email')
+    .merge(['cinema_id', 'role', 'is_active']);
 }

@@ -31,7 +31,7 @@ describeDb('staff ticket check-in (PostgreSQL)', () => {
     }
   });
 
-  async function seedBooking(status = 'paid') {
+  async function seedBooking(status = 'paid', showtimeStatus = 'on_sale') {
     const id = randomUUID();
     const showtimeId = randomUUID();
     const seatId = randomUUID();
@@ -45,7 +45,7 @@ describeDb('staff ticket check-in (PostgreSQL)', () => {
       cinema_name: 'Rạp kiểm thử',
       screen_name: 'Phòng 1',
       starts_at: new Date(Date.now() + 3600000),
-      status: 'scheduled',
+      status: showtimeStatus,
     });
     await db('showtime_seats').insert({
       id: seatId,

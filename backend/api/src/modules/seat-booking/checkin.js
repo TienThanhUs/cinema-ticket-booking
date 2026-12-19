@@ -9,8 +9,8 @@ export async function checkInBooking(db, { code, staff }) {
     if (staff.role !== 'admin' && (!showtime.cinema_id || showtime.cinema_id !== staff.cinemaId)) {
       throw new HttpError(403, 'Bạn không có quyền soát vé tại rạp này');
     }
-    if (booking.status !== 'paid' || showtime.status !== 'scheduled') {
-      throw new HttpError(409, 'Vé chưa thanh toán, đã hết hạn hoặc đã bị hủy');
+    if (booking.status !== 'paid' || !['on_sale', 'started'].includes(showtime.status)) {
+      throw new HttpError(409, 'Vé chưa thanh toán, đã hết hạn hoặc suất chiếu chưa mở bán');
     }
     const existing = await trx('booking_checkins').where('booking_id', booking.id).first();
     if (existing) throw new HttpError(409, 'Vé đã được soát');
