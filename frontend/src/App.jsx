@@ -188,7 +188,6 @@ const router = createBrowserRouter([
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
           { path: 'users', element: withSuspense(<UsersManagementPage />) },
-          { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'concessions', element: withSuspense(<ConcessionsAdminPage />) },
           { path: 'movies', element: withSuspense(<MoviesManagementPage />) },
           { path: 'cinemas', element: withSuspense(<CinemasManagementPage />) },
