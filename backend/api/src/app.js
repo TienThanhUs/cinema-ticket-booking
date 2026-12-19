@@ -32,6 +32,8 @@ import {
 } from './modules/showtimes/showtimes.routes.js';
 import { createPricingRepository } from './modules/pricing/pricing.repository.js';
 import { createAdminPricingRouter } from './modules/pricing/pricing.routes.js';
+import { createAdminBookingsRepository } from './modules/admin-bookings/admin-bookings.repository.js';
+import { createAdminBookingsRouter } from './modules/admin-bookings/admin-bookings.routes.js';
 import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
 import { mountConcessions } from './modules/concessions.js';
 import { createReportsRepository } from './modules/reports/reports.repository.js';
@@ -101,6 +103,7 @@ export function createApp({
   roomsRepo = createRoomsRepository(db),
   showtimesRepo = createShowtimesRepository(db),
   pricingRepo = createPricingRepository(db),
+  adminBookingsRepo = createAdminBookingsRepository(db),
   notificationClient = createNotificationClient({ logger }),
   dbHealthCheck = async () => {
     await db.raw('SELECT 1');
@@ -231,6 +234,7 @@ export function createApp({
   app.use('/api/v1/showtimes', createPublicShowtimesRouter({ showtimesRepo }));
   app.use('/api/v1/admin/showtimes', createAdminShowtimesRouter({ showtimesRepo }));
   app.use('/api/v1/admin/pricing', createAdminPricingRouter({ pricingRepo }));
+  app.use('/api/v1/admin/bookings', createAdminBookingsRouter({ adminBookingsRepo }));
 
   mountConcessions(app, { db, identity });
   mountCheckout(app, {
