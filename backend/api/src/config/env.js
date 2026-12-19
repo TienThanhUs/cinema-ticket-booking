@@ -31,7 +31,6 @@ const envSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   SERVICE_API_KEY: z.string().min(16).default('dev-placeholder-service-api-key'),
   WEBHOOK_SECRET: z.string().min(16).default('dev-placeholder-webhook-secret'),
-  NOTIFICATION_SERVICE_URL: z.string().url().optional(),
   BODY_LIMIT: z.string().default('100kb'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
