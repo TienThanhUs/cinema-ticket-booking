@@ -12,6 +12,8 @@ import { Select } from '@/components/ui/select';
 import { useAuthState } from '@/features/auth/useAuth';
 import { apiFetch } from '@/lib/api';
 import { BOOKING_STATUS_META, FORMAT_LABELS, getCancelBlockReason } from '../bookingMeta';
+import { BookingDetailDialog } from '../components/BookingDetailDialog';
+import { CancelBookingDialog } from '../components/CancelBookingDialog';
 
 const ADMIN_BOOKINGS_URL = '/api/v1/admin/bookings';
 
@@ -27,6 +29,9 @@ export default function BookingsManagementPage() {
   const [dateTo, setDateTo] = useState('');
   const [sort, setSort] = useState('createdAt');
   const [order, setOrder] = useState('desc');
+  const [selectedBookingId, setSelectedBookingId] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [notice, setNotice] = useState('');
 
   const isDateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
@@ -184,7 +189,14 @@ export default function BookingsManagementPage() {
         const blockReason = getCancelBlockReason(item);
         return (
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="outline" disabled>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setNotice('');
+                setSelectedBookingId(item.id);
+              }}
+            >
               Chi tiết
             </Button>
             <Button
@@ -192,6 +204,10 @@ export default function BookingsManagementPage() {
               variant="destructive"
               disabled={Boolean(blockReason)}
               title={blockReason ?? 'Hủy đơn đặt chỗ'}
+              onClick={() => {
+                setNotice('');
+                setCancelTarget(item);
+              }}
             >
               Hủy vé
             </Button>
@@ -223,6 +239,12 @@ export default function BookingsManagementPage() {
           </Badge>
         )}
       </div>
+
+      {notice && (
+        <Alert variant="success" role="status">
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
 
       {isDateRangeInvalid && (
         <Alert variant="destructive">
@@ -345,6 +367,29 @@ export default function BookingsManagementPage() {
           />
         </CardContent>
       </Card>
+
+      <BookingDetailDialog
+        bookingId={selectedBookingId}
+        onOpenChange={(open) => {
+          if (!open) setSelectedBookingId(null);
+        }}
+        onRequestCancel={(booking) => {
+          setSelectedBookingId(null);
+          setCancelTarget(booking);
+        }}
+      />
+
+      <CancelBookingDialog
+        booking={cancelTarget}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+        onSuccess={(result) => {
+          setNotice(
+            `Đã hủy đơn đặt chỗ ${result?.bookingCode ?? ''} và mở bán lại ghế thành công.`
+          );
+        }}
+      />
     </section>
   );
 }
