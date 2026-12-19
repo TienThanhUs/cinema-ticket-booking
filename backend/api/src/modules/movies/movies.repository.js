@@ -51,9 +51,18 @@ const movieColumns = [
 ];
 
 export function createMoviesRepository(db) {
-  function applyFilters(query, { q, genreId, status }, publicOnly) {
+  function applyFilters(query, { q, genreId, status, nowShowing }, publicOnly) {
     if (publicOnly) query.where('m.status', 'published');
     else if (status) query.where('m.status', status);
+    if (nowShowing) {
+      const availableShowtimes = db('showtimes as available_showtimes')
+        .select(db.raw('1'))
+        .whereColumn('available_showtimes.movie_id', 'm.id')
+        .where('available_showtimes.status', 'on_sale')
+        .where('available_showtimes.starts_at', '>=', db.fn.now());
+      if (nowShowing === 'true') query.whereExists(availableShowtimes);
+      else query.whereNotExists(availableShowtimes);
+    }
     if (q) {
       const pattern = `%${q}%`;
       query.where((builder) =>
@@ -102,8 +111,12 @@ export function createMoviesRepository(db) {
       };
     },
 
-    async list({ page, pageSize, q, genreId, status, sort, order }, { publicOnly = false } = {}) {
-      const base = () => applyFilters(db('movies as m'), { q, genreId, status }, publicOnly);
+    async list(
+      { page, pageSize, q, genreId, status, nowShowing, sort, order },
+      { publicOnly = false } = {}
+    ) {
+      const base = () =>
+        applyFilters(db('movies as m'), { q, genreId, status, nowShowing }, publicOnly);
       const [{ count }] = await base().countDistinct({ count: 'm.id' });
       const rows = await base()
         .select(movieColumns)
@@ -131,6 +144,15 @@ export function createMoviesRepository(db) {
       const row = await db('movies as m')
         .select(movieColumns)
         .where('m.slug', slug)
+        .where('m.status', 'published')
+        .first();
+      return row ? (await hydrateMovies([row]))[0] : null;
+    },
+
+    async findPublishedById(id) {
+      const row = await db('movies as m')
+        .select(movieColumns)
+        .where('m.id', id)
         .where('m.status', 'published')
         .first();
       return row ? (await hydrateMovies([row]))[0] : null;

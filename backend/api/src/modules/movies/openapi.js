@@ -2,6 +2,7 @@ import {
   genreDtoSchema,
   listGenresQuerySchema,
   listMoviesQuerySchema,
+  movieIdentifierParamSchema,
   movieDtoSchema,
   movieIdParamSchema,
   movieInputSchema,
@@ -100,12 +101,12 @@ export function registerMovieOpenApi(registry) {
 
   registry.registerPath({
     method: 'get',
-    path: '/api/v1/movies/{slug}',
-    operationId: 'getPublishedMovieBySlug',
+    path: '/api/v1/movies/{identifier}',
+    operationId: 'getPublishedMovieByIdentifier',
     tags: ['Movies'],
-    summary: 'Xem phim đã phát hành theo slug',
+    summary: 'Xem phim đã phát hành theo slug hoặc UUID',
     security: [],
-    request: { params: movieSlugParamSchema },
+    request: { params: movieIdentifierParamSchema },
     responses: {
       200: {
         description: 'Thông tin phim công khai',

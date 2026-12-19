@@ -16,10 +16,14 @@ export function createMoviesService({ moviesRepo }) {
       return moviesRepo.list(query, { publicOnly: true });
     },
 
-    async getPublishedBySlug(slug) {
-      const movie = await moviesRepo.findPublishedBySlug(slug);
-      if (!movie) throw new HttpError(404, 'Không tìm thấy phim');
-      return movie;
+    async getPublishedByIdentifier(identifier) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        identifier
+      );
+      const movie = isUuid ? await moviesRepo.findPublishedById(identifier) : null;
+      const foundMovie = movie ?? (await moviesRepo.findPublishedBySlug(identifier));
+      if (!foundMovie) throw new HttpError(404, 'Không tìm thấy phim');
+      return foundMovie;
     },
 
     listAdmin(query) {

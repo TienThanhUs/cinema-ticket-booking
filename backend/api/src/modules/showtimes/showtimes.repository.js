@@ -23,10 +23,11 @@ function toDto(row) {
   };
 }
 
-function applyFilters(query, filters, { cinemaId, publicOnly = false } = {}) {
+function applyFilters(query, filters, { cinemaId, publicOnly = false, now } = {}) {
   query.whereNotNull('s.movie_id').whereNotNull('s.room_id');
-  if (publicOnly) query.where('s.status', 'on_sale');
-  else if (filters.status) query.where('s.status', filters.status);
+  if (publicOnly) {
+    query.where('s.status', 'on_sale').where('s.starts_at', '>=', now);
+  } else if (filters.status) query.where('s.status', filters.status);
   if (cinemaId) query.where('s.cinema_id', cinemaId);
   else if (filters.cinemaId) query.where('s.cinema_id', filters.cinemaId);
   if (filters.movieId) query.where('s.movie_id', filters.movieId);
@@ -106,7 +107,8 @@ async function snapshotSeats(trx, { showtimeId, roomId, cinemaId, format, pricin
 export function createShowtimesRepository(db) {
   return {
     async list(filters, { cinemaId, publicOnly = false } = {}) {
-      const query = () => applyFilters(baseQuery(db), filters, { cinemaId, publicOnly });
+      const query = () =>
+        applyFilters(baseQuery(db), filters, { cinemaId, publicOnly, now: db.fn.now() });
       const [{ count }] = await query().countDistinct({ count: 's.id' });
       const rows = await query()
         .select(
