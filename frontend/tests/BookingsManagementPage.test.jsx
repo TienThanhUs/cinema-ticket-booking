@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../src/features/auth/AuthContext';
 import BookingsManagementPage from '../src/features/bookings/pages/BookingsManagementPage';
+import { buildCsv } from '../src/lib/csv';
 
 const CINEMA_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CINEMA_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -73,7 +74,7 @@ const MOCK_BOOKINGS = [
   },
 ];
 
-function renderPage(user) {
+function renderPage(user, initialEntries = ['/admin/bookings']) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -88,7 +89,7 @@ function renderPage(user) {
         }}
         disableAutoRefresh
       >
-        <MemoryRouter>
+        <MemoryRouter initialEntries={initialEntries}>
           <BookingsManagementPage />
         </MemoryRouter>
       </AuthProvider>
@@ -232,5 +233,72 @@ describe('BookingsManagementPage component', () => {
     const cinemaSelect = screen.getByLabelText('Lọc theo cụm rạp');
     expect(cinemaSelect).toBeDisabled();
     expect(cinemaSelect).toHaveValue(CINEMA_A);
+  });
+
+  it('reads initial filters from URL and marks overdue pending bookings as expired', async () => {
+    const overduePending = {
+      ...MOCK_BOOKINGS[0],
+      id: '30000000-0000-4000-8000-000000000099',
+      bookingCode: 'OVERDUE_PENDING_00000099',
+      status: 'pending',
+      expiresAt: PAST_ISO,
+      paidAt: null,
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/api/v1/cinemas')) {
+        return new Response(
+          JSON.stringify({
+            data: MOCK_CINEMAS,
+            meta: { page: 1, pageSize: 100, total: 2, totalPages: 1 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          data: [overduePending],
+          meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    renderPage(
+      {
+        id: '10000000-0000-4000-8000-000000000001',
+        role: 'admin',
+        cinemaId: null,
+        fullName: 'Quản Trị Viên',
+        email: 'admin@cinema.vn',
+      },
+      ['/admin/bookings?status=pending&q=OVERDUE']
+    );
+
+    expect(await screen.findByText('OVERDUE_PENDING_00000099')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tìm kiếm đặt chỗ')).toHaveValue('OVERDUE');
+    expect(screen.getByLabelText('Lọc theo trạng thái')).toHaveValue('pending');
+    expect(screen.getByRole('button', { name: 'Hủy vé' })).toBeDisabled();
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('status=pending'),
+        expect.anything()
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('q=OVERDUE'),
+        expect.anything()
+      );
+    });
+  });
+
+  it('builds UTF-8 BOM CSV and neutralizes formula injection cells', () => {
+    const csv = buildCsv(
+      ['Mã', 'Khách hàng', 'Ghi chú'],
+      [['BK01', 'Nguyễn, "An"', '=SUM(A1:A2)']]
+    );
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('"Nguyễn, ""An"""');
+    expect(csv).toContain("'=SUM(A1:A2)");
   });
 });

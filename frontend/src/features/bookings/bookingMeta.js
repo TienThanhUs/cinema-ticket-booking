@@ -17,18 +17,30 @@ export const SEAT_TYPE_LABELS = {
   couple: 'Ghế đôi',
 };
 
+export function resolveEffectiveBookingStatus(booking, nowMs = Date.now()) {
+  if (!booking) return null;
+  if (booking.status === 'pending' && booking.expiresAt) {
+    const expiresMs = Date.parse(booking.expiresAt);
+    if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
+      return 'expired';
+    }
+  }
+  return booking.status;
+}
+
 export function getCancelBlockReason(booking, nowMs = Date.now()) {
   if (!booking) return 'Không tìm thấy đơn đặt chỗ.';
   if (booking.checkedInAt) {
     return 'Vé đã được soát check-in, không thể hủy.';
   }
-  if (booking.status === 'cancelled') {
+  const effectiveStatus = resolveEffectiveBookingStatus(booking, nowMs);
+  if (effectiveStatus === 'cancelled') {
     return 'Đơn đặt chỗ này đã được hủy trước đó.';
   }
-  if (booking.status === 'expired') {
+  if (effectiveStatus === 'expired') {
     return 'Đơn đặt chỗ đã hết hạn thanh toán nên không thể hủy.';
   }
-  if (booking.status !== 'pending' && booking.status !== 'paid') {
+  if (effectiveStatus !== 'pending' && effectiveStatus !== 'paid') {
     return 'Đơn đặt chỗ không ở trạng thái có thể hủy.';
   }
   const showtime = booking.showtime;

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, RotateCcw, Search } from 'lucide-react';
+import { Building2, Download, RotateCcw, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { formatCurrency, formatDateTime } from '@cinema/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -11,28 +12,55 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useAuthState } from '@/features/auth/useAuth';
 import { apiFetch } from '@/lib/api';
-import { BOOKING_STATUS_META, FORMAT_LABELS, getCancelBlockReason } from '../bookingMeta';
+import { downloadCsv } from '@/lib/csv';
+import { useDebounce } from '@/lib/useDebounce';
+import {
+  BOOKING_STATUS_META,
+  FORMAT_LABELS,
+  getCancelBlockReason,
+  resolveEffectiveBookingStatus,
+} from '../bookingMeta';
 import { BookingDetailDialog } from '../components/BookingDetailDialog';
 import { CancelBookingDialog } from '../components/CancelBookingDialog';
 
 const ADMIN_BOOKINGS_URL = '/api/v1/admin/bookings';
+const ALLOWED_SORTS = new Set(['createdAt', 'startsAt', 'totalAmount', 'status']);
+const ALLOWED_ORDERS = new Set(['asc', 'desc']);
+
+function parsePositiveInt(raw, fallback = 1) {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
+}
 
 export default function BookingsManagementPage() {
   const { user } = useAuthState();
   const isManager = user?.role === 'manager';
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [cinemaId, setCinemaId] = useState(isManager ? (user?.cinemaId ?? '') : '');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sort, setSort] = useState('createdAt');
-  const [order, setOrder] = useState('desc');
+  const [page, setPage] = useState(() => parsePositiveInt(searchParams.get('page'), 1));
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
+  const [status, setStatus] = useState(() => searchParams.get('status') ?? '');
+  const [cinemaId, setCinemaId] = useState(() =>
+    isManager ? (user?.cinemaId ?? '') : (searchParams.get('cinemaId') ?? '')
+  );
+  const [dateFrom, setDateFrom] = useState(() => searchParams.get('dateFrom') ?? '');
+  const [dateTo, setDateTo] = useState(() => searchParams.get('dateTo') ?? '');
+  const [sort, setSort] = useState(() => {
+    const initial = searchParams.get('sort');
+    return initial && ALLOWED_SORTS.has(initial) ? initial : 'createdAt';
+  });
+  const [order, setOrder] = useState(() => {
+    const initial = searchParams.get('order');
+    return initial && ALLOWED_ORDERS.has(initial) ? initial : 'desc';
+  });
+
   const [selectedBookingId, setSelectedBookingId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [notice, setNotice] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [exporting, setExporting] = useState(false);
 
+  const debouncedSearch = useDebounce(search.trim(), 300);
   const isDateRangeInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
   const cinemasQuery = useQuery({
@@ -47,6 +75,30 @@ export default function BookingsManagementPage() {
     [cinemas, user?.cinemaId]
   );
 
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (page > 1) next.set('page', String(page));
+    if (debouncedSearch) next.set('q', debouncedSearch);
+    if (status) next.set('status', status);
+    if (!isManager && cinemaId) next.set('cinemaId', cinemaId);
+    if (dateFrom) next.set('dateFrom', dateFrom);
+    if (dateTo) next.set('dateTo', dateTo);
+    if (sort !== 'createdAt') next.set('sort', sort);
+    if (order !== 'desc') next.set('order', order);
+    setSearchParams(next, { replace: true });
+  }, [
+    page,
+    debouncedSearch,
+    status,
+    isManager,
+    cinemaId,
+    dateFrom,
+    dateTo,
+    sort,
+    order,
+    setSearchParams,
+  ]);
+
   const queryParams = useMemo(() => {
     const params = new URLSearchParams({
       page: String(page),
@@ -54,19 +106,19 @@ export default function BookingsManagementPage() {
       sort,
       order,
     });
-    if (search.trim()) params.set('q', search.trim());
+    if (debouncedSearch) params.set('q', debouncedSearch);
     if (status) params.set('status', status);
     if (!isManager && cinemaId) params.set('cinemaId', cinemaId);
     if (dateFrom) params.set('dateFrom', dateFrom);
     if (dateTo) params.set('dateTo', dateTo);
     return params.toString();
-  }, [page, search, status, isManager, cinemaId, dateFrom, dateTo, sort, order]);
+  }, [page, debouncedSearch, status, isManager, cinemaId, dateFrom, dateTo, sort, order]);
 
   const bookingsQuery = useQuery({
     queryKey: [
       'admin-bookings',
       page,
-      search,
+      debouncedSearch,
       status,
       effectiveCinemaId,
       dateFrom,
@@ -95,6 +147,66 @@ export default function BookingsManagementPage() {
     setSort(nextSort);
     setOrder(nextOrder);
     setPage(1);
+  }
+
+  async function handleExportCsv() {
+    setExportError('');
+    setExporting(true);
+    try {
+      const exportParams = new URLSearchParams({
+        page: '1',
+        pageSize: '100',
+        sort,
+        order,
+      });
+      if (debouncedSearch) exportParams.set('q', debouncedSearch);
+      if (status) exportParams.set('status', status);
+      if (!isManager && cinemaId) exportParams.set('cinemaId', cinemaId);
+      if (dateFrom) exportParams.set('dateFrom', dateFrom);
+      if (dateTo) exportParams.set('dateTo', dateTo);
+
+      const res = await apiFetch(`${ADMIN_BOOKINGS_URL}?${exportParams.toString()}`);
+      const items = res?.data ?? [];
+      const headers = [
+        'Mã đặt chỗ',
+        'Ngày tạo',
+        'Khách hàng',
+        'Số điện thoại',
+        'Email',
+        'Phim',
+        'Cụm rạp',
+        'Phòng chiếu',
+        'Giờ chiếu',
+        'Ghế',
+        'Tổng tiền (VND)',
+        'Trạng thái',
+        'Soát vé',
+      ];
+      const csvRows = items.map((item) => {
+        const effective = resolveEffectiveBookingStatus(item);
+        return [
+          item.bookingCode,
+          formatDateTime(item.createdAt),
+          item.customerName,
+          item.customerPhone,
+          item.customerEmail,
+          item.showtime.movieTitle,
+          item.showtime.cinemaName,
+          item.showtime.screenName,
+          formatDateTime(item.showtime.startsAt),
+          item.seatCodes.join(' '),
+          item.totalAmount,
+          BOOKING_STATUS_META[effective]?.label ?? effective,
+          item.checkedInAt ? formatDateTime(item.checkedInAt) : 'Chưa soát vé',
+        ];
+      });
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+      downloadCsv(`bookings-${today}.csv`, headers, csvRows);
+    } catch (err) {
+      setExportError(err?.detail || err?.message || 'Không thể xuất file CSV.');
+    } finally {
+      setExporting(false);
+    }
   }
 
   const columns = [
@@ -169,8 +281,9 @@ export default function BookingsManagementPage() {
       label: 'Trạng thái',
       sortKey: 'status',
       render: (item) => {
-        const meta = BOOKING_STATUS_META[item.status] ?? {
-          label: item.status,
+        const effective = resolveEffectiveBookingStatus(item);
+        const meta = BOOKING_STATUS_META[effective] ?? {
+          label: effective,
           variant: 'secondary',
         };
         return (
@@ -232,17 +345,35 @@ export default function BookingsManagementPage() {
           </h1>
         </div>
 
-        {isManager && (
-          <Badge variant="outline" className="gap-1.5 py-1.5 text-xs">
-            <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{managedCinema?.name ?? 'Cụm rạp được phân công'}</span>
-          </Badge>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isManager && (
+            <Badge variant="outline" className="gap-1.5 py-1.5 text-xs">
+              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{managedCinema?.name ?? 'Cụm rạp được phân công'}</span>
+            </Badge>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={exporting || isDateRangeInvalid || rows.length === 0}
+            onClick={handleExportCsv}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>{exporting ? 'Đang xuất…' : 'Xuất CSV'}</span>
+          </Button>
+        </div>
       </div>
 
       {notice && (
         <Alert variant="success" role="status">
           <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+
+      {exportError && (
+        <Alert variant="destructive">
+          <AlertDescription>{exportError}</AlertDescription>
         </Alert>
       )}
 

@@ -25,6 +25,7 @@ import {
   FORMAT_LABELS,
   SEAT_TYPE_LABELS,
   getCancelBlockReason,
+  resolveEffectiveBookingStatus,
 } from '../bookingMeta';
 
 export function BookingDetailDialog({ bookingId, onOpenChange, onRequestCancel }) {
@@ -37,8 +38,9 @@ export function BookingDetailDialog({ bookingId, onOpenChange, onRequestCancel }
   });
 
   const booking = detailQuery.data?.data ?? null;
+  const effectiveStatus = resolveEffectiveBookingStatus(booking);
   const statusInfo = booking
-    ? (BOOKING_STATUS_META[booking.status] ?? { label: booking.status, variant: 'secondary' })
+    ? (BOOKING_STATUS_META[effectiveStatus] ?? { label: effectiveStatus, variant: 'secondary' })
     : null;
   const cancelBlockReason = booking ? getCancelBlockReason(booking) : null;
 
@@ -169,7 +171,7 @@ export function BookingDetailDialog({ bookingId, onOpenChange, onRequestCancel }
                 {formatDateTime(booking.createdAt)}
               </span>
             </p>
-            {booking.status === 'pending' && booking.expiresAt && (
+            {effectiveStatus === 'pending' && booking.expiresAt && (
               <p>
                 Hạn thanh toán:{' '}
                 <span className="font-medium text-foreground">
