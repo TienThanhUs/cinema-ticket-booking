@@ -54,5 +54,8 @@ export async function seed(knex) {
     },
   ];
 
-  await knex('users').insert(demoUsers).onConflict('email').merge(['cinema_id', 'full_name']);
+  await knex('users')
+    .insert(demoUsers)
+    .onConflict('email')
+    .merge(['cinema_id', 'full_name', 'role', 'is_active']);
 }

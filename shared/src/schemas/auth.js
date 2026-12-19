@@ -87,3 +87,15 @@ export const updateProfileSchema = z
   .refine((data) => data.fullName !== undefined || data.phone !== undefined, {
     message: 'Vui lòng cung cấp ít nhất một thông tin cần cập nhật',
   });
+
+export const verifyEmailNotificationSchema = z.strictObject({
+  email: emailSchema,
+  fullName: fullNameSchema,
+  verifyUrl: z.url('Đường dẫn xác thực không hợp lệ').max(2048),
+});
+
+export const resetPasswordNotificationSchema = z.strictObject({
+  email: emailSchema,
+  fullName: fullNameSchema,
+  resetUrl: z.url('Đường dẫn đặt lại mật khẩu không hợp lệ').max(2048),
+});

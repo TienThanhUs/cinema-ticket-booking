@@ -13,7 +13,13 @@ const integration = env.INTEGRATION_MODULE
   ? await import(pathToFileURL(resolve(env.INTEGRATION_MODULE)))
   : {};
 await integration.prepare?.(db);
-const app = createApp({ db, webhookSecret: config.webhookSecret, ...integration });
+const notify = serviceClient({
+  url: env.NOTIFICATION_URL,
+  privateKey: config.privateKey,
+  key: config.notificationKey,
+  audience: 'notification',
+});
+const app = createApp({ db, webhookSecret: config.webhookSecret, notify, ...integration });
 const booking =
   integration.booking ??
   createSeatBookingCheckoutAdapter(db, {
@@ -24,12 +30,6 @@ const payment = serviceClient({
   privateKey: config.privateKey,
   key: config.paymentKey,
   audience: 'payment',
-});
-const notify = serviceClient({
-  url: env.NOTIFICATION_URL,
-  privateKey: config.privateKey,
-  key: config.notificationKey,
-  audience: 'notification',
 });
 startServer(app, {
   port: env.PORT,

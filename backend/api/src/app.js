@@ -104,7 +104,8 @@ export function createApp({
   showtimesRepo = createShowtimesRepository(db),
   pricingRepo = createPricingRepository(db),
   adminBookingsRepo = createAdminBookingsRepository(db),
-  notificationClient = createNotificationClient({ logger }),
+  notify = null,
+  notificationClient = createNotificationClient({ sendRequest: notify, logger }),
   dbHealthCheck = async () => {
     await db.raw('SELECT 1');
     return true;
