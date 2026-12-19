@@ -23,7 +23,7 @@ export async function seed(knex) {
       id: '10000000-0000-4000-8000-000000000002',
       email: 'manager@cinema.vn',
       password_hash: passwordHash,
-      full_name: 'Quản Lý Rạp Quận 1',
+      full_name: 'Quản Lý Rạp Vincom Đồng Khởi',
       phone: '0902222222',
       role: 'manager',
       cinema_id: DEMO_CINEMA_ID,
@@ -57,5 +57,5 @@ export async function seed(knex) {
   await knex('users')
     .insert(demoUsers)
     .onConflict('email')
-    .merge(['cinema_id', 'role', 'is_active']);
+    .merge(['cinema_id', 'full_name', 'role', 'is_active']);
 }

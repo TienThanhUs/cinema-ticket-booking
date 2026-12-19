@@ -8,3 +8,4 @@ export * from './showtimes.js';
 export * from './pricing.js';
 export * from './checkout.js';
 export * from './seat-booking.js';
+export * from './admin-bookings.js';
