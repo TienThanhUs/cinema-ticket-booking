@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/table';
 import { useAuthState } from '@/features/auth/useAuth';
 import { apiFetch } from '@/lib/api';
+import { useDebounce } from '@/lib/useDebounce';
 import UserFormDialog from '../UserFormDialog';
 
 const ROLE_LABELS = {
@@ -48,18 +49,20 @@ export default function UsersManagementPage() {
   const [confirmToggleUser, setConfirmToggleUser] = useState(null);
   const [actionBanner, setActionBanner] = useState(null);
 
+  const debouncedSearch = useDebounce(search.trim(), 300);
+
   const queryParams = new URLSearchParams({
     page: String(page),
     pageSize: '10',
     sort: 'createdAt',
     order: 'desc',
   });
-  if (search.trim()) queryParams.set('q', search.trim());
+  if (debouncedSearch) queryParams.set('q', debouncedSearch);
   if (roleFilter) queryParams.set('role', roleFilter);
   if (activeFilter) queryParams.set('isActive', activeFilter);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['users', { page, search, roleFilter, activeFilter }],
+    queryKey: ['users', { page, search: debouncedSearch, roleFilter, activeFilter }],
     queryFn: () => apiFetch(`/api/v1/users?${queryParams.toString()}`),
   });
 
