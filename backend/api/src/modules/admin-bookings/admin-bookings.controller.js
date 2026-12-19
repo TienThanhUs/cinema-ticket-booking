@@ -19,5 +19,16 @@ export function createAdminBookingsController({ adminBookingsService }) {
         return next(error);
       }
     },
+
+    async cancel(req, res, next) {
+      try {
+        const result = await adminBookingsService.cancel(req.validated.params.id, {
+          reason: req.validated.body?.reason,
+        });
+        return res.status(200).json({ data: result });
+      } catch (error) {
+        return next(error);
+      }
+    },
   };
 }

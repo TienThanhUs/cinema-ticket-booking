@@ -1,3 +1,6 @@
+import { HttpError } from '@cinema/shared/server/http';
+import { lockShowtimeSeats } from '../seat-booking/repository.js';
+
 const SORT_COLUMNS = Object.freeze({
   createdAt: 'b.created_at',
   startsAt: 's.starts_at',
@@ -7,6 +10,31 @@ const SORT_COLUMNS = Object.freeze({
 
 function toIso(value) {
   return value ? new Date(value).toISOString() : null;
+}
+
+export function canAdminCancelBooking({
+  status,
+  showtimeStatus,
+  startsAt,
+  checkedInAt,
+  now = new Date(),
+}) {
+  if (checkedInAt) {
+    return { allowed: false, reason: 'Vé đã được soát check-in, không thể hủy' };
+  }
+  if (status !== 'pending' && status !== 'paid') {
+    return { allowed: false, reason: 'Đơn đặt chỗ không ở trạng thái có thể hủy' };
+  }
+  const startsMs = startsAt instanceof Date ? startsAt.getTime() : Date.parse(startsAt);
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
+  if (
+    ['started', 'completed'].includes(showtimeStatus) ||
+    !Number.isFinite(startsMs) ||
+    startsMs <= nowMs
+  ) {
+    return { allowed: false, reason: 'Suất chiếu đã bắt đầu, không thể hủy vé' };
+  }
+  return { allowed: true };
 }
 
 function toShowtimeDto(row) {
@@ -185,6 +213,222 @@ export function createAdminBookingsRepository(db) {
       }));
 
       return toDetailDto(row, seats);
+    },
+
+    async cancel(bookingId, { reason, now = new Date() } = {}) {
+      const normalizedReason = reason?.trim() || null;
+
+      return db.transaction(async (trx) => {
+        const booking = await trx('bookings').where('id', bookingId).first();
+        if (!booking) {
+          throw new HttpError(404, 'Không tìm thấy đơn đặt chỗ');
+        }
+
+        const bookingSeats = await trx('booking_seats')
+          .where('booking_id', bookingId)
+          .select('showtime_seat_id');
+        const seatIds = bookingSeats.map((seat) => seat.showtime_seat_id);
+
+        await lockShowtimeSeats(trx, booking.showtime_id, seatIds);
+
+        const [freshBooking, showtime, checkin] = await Promise.all([
+          trx('bookings').where('id', bookingId).first(),
+          trx('showtimes').where('id', booking.showtime_id).first('id', 'starts_at', 'status'),
+          trx('booking_checkins').where('booking_id', bookingId).first('checked_in_at'),
+        ]);
+
+        const eligibility = canAdminCancelBooking({
+          status: freshBooking.status,
+          showtimeStatus: showtime?.status,
+          startsAt: showtime?.starts_at,
+          checkedInAt: checkin?.checked_in_at ?? null,
+          now,
+        });
+        if (!eligibility.allowed) {
+          throw new HttpError(409, eligibility.reason);
+        }
+
+        await trx('booking_seats')
+          .where('booking_id', bookingId)
+          .where('is_active', true)
+          .update({ is_active: false });
+
+        await trx('bookings').where('id', bookingId).update({
+          status: 'cancelled',
+          cancelled_at: now,
+          cancellation_reason: normalizedReason,
+          updated_at: now,
+        });
+
+        return {
+          id: freshBooking.id,
+          bookingCode: freshBooking.booking_code,
+          status: 'cancelled',
+          cancelledAt: now.toISOString(),
+          cancellationReason: normalizedReason,
+        };
+      });
+    },
+  };
+}
+
+export function createInMemoryAdminBookingsRepository(initialBookings = []) {
+  const store = new Map(
+    initialBookings.map((item) => [
+      item.id,
+      {
+        ...item,
+        showtime: { ...item.showtime },
+        seats: (item.seats ?? []).map((seat) => ({ ...seat })),
+      },
+    ])
+  );
+
+  function toListView(record) {
+    const seats = record.seats ?? [];
+    return {
+      id: record.id,
+      bookingCode: record.bookingCode,
+      status: record.status,
+      totalAmount: record.totalAmount,
+      seatCount: seats.length,
+      seatCodes: seats.map((seat) => seat.seatCode),
+      customerName: record.customerName,
+      customerEmail: record.customerEmail,
+      customerPhone: record.customerPhone,
+      createdAt: toIso(record.createdAt),
+      expiresAt: toIso(record.expiresAt),
+      paidAt: toIso(record.paidAt),
+      cancelledAt: toIso(record.cancelledAt),
+      checkedInAt: toIso(record.checkedInAt),
+      showtime: {
+        ...record.showtime,
+        startsAt: toIso(record.showtime.startsAt),
+      },
+    };
+  }
+
+  return {
+    _store: store,
+
+    async cinemaIdForBooking(bookingId) {
+      return store.get(bookingId)?.showtime?.cinemaId ?? null;
+    },
+
+    async list(filters, { cinemaId } = {}) {
+      const effectiveCinemaId = cinemaId ?? filters.cinemaId;
+      const fromMs = filters.dateFrom ? Date.parse(`${filters.dateFrom}T00:00:00+07:00`) : null;
+      const toMs = filters.dateTo
+        ? (() => {
+            const next = new Date(`${filters.dateTo}T00:00:00+07:00`);
+            next.setDate(next.getDate() + 1);
+            return next.getTime();
+          })()
+        : null;
+      const qLower = filters.q?.toLowerCase();
+
+      const items = [...store.values()].filter((record) => {
+        if (effectiveCinemaId && record.showtime.cinemaId !== effectiveCinemaId) return false;
+        if (filters.status && record.status !== filters.status) return false;
+        if (qLower) {
+          const haystacks = [
+            record.bookingCode,
+            record.customerName,
+            record.customerEmail,
+            record.customerPhone,
+            record.showtime.movieTitle,
+          ];
+          if (
+            !haystacks.some((val) =>
+              String(val ?? '')
+                .toLowerCase()
+                .includes(qLower)
+            )
+          ) {
+            return false;
+          }
+        }
+        const startsMs = Date.parse(record.showtime.startsAt);
+        if (fromMs !== null && startsMs < fromMs) return false;
+        if (toMs !== null && startsMs >= toMs) return false;
+        return true;
+      });
+
+      const dir = filters.order === 'asc' ? 1 : -1;
+      items.sort((a, b) => {
+        let cmp = 0;
+        if (filters.sort === 'totalAmount') {
+          cmp = a.totalAmount - b.totalAmount;
+        } else if (filters.sort === 'startsAt') {
+          cmp = Date.parse(a.showtime.startsAt) - Date.parse(b.showtime.startsAt);
+        } else if (filters.sort === 'status') {
+          cmp = a.status.localeCompare(b.status);
+        } else {
+          cmp = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+        }
+        return cmp !== 0 ? cmp * dir : b.id.localeCompare(a.id);
+      });
+
+      const total = items.length;
+      const start = (filters.page - 1) * filters.pageSize;
+      const paged = items.slice(start, start + filters.pageSize).map(toListView);
+
+      return {
+        items: paged,
+        meta: {
+          page: filters.page,
+          pageSize: filters.pageSize,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / filters.pageSize)),
+        },
+      };
+    },
+
+    async findById(bookingId) {
+      const record = store.get(bookingId);
+      if (!record) return null;
+      return {
+        ...toListView(record),
+        cancellationReason: record.cancellationReason ?? null,
+        checkedInBy: record.checkedInBy ?? null,
+        seats: (record.seats ?? []).map(({ seatCode, seatType, unitPrice }) => ({
+          seatCode,
+          seatType,
+          unitPrice,
+        })),
+      };
+    },
+
+    async cancel(bookingId, { reason, now = new Date() } = {}) {
+      const record = store.get(bookingId);
+      if (!record) {
+        throw new HttpError(404, 'Không tìm thấy đơn đặt chỗ');
+      }
+
+      const eligibility = canAdminCancelBooking({
+        status: record.status,
+        showtimeStatus: record.showtime.status,
+        startsAt: record.showtime.startsAt,
+        checkedInAt: record.checkedInAt,
+        now,
+      });
+      if (!eligibility.allowed) {
+        throw new HttpError(409, eligibility.reason);
+      }
+
+      const normalizedReason = reason?.trim() || null;
+      record.status = 'cancelled';
+      record.cancelledAt = now.toISOString();
+      record.cancellationReason = normalizedReason;
+      record.seats = record.seats.map((seat) => ({ ...seat, isActive: false }));
+
+      return {
+        id: record.id,
+        bookingCode: record.bookingCode,
+        status: 'cancelled',
+        cancelledAt: record.cancelledAt,
+        cancellationReason: normalizedReason,
+      };
     },
   };
 }

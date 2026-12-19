@@ -7,17 +7,22 @@ const dateTime = z.iso.datetime();
 const amount = z.number().int().nonnegative().max(100_000_000);
 const bookingCode = z.string().min(1).max(64);
 
-export const listAdminBookingsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  q: z.string().trim().max(120).optional(),
-  status: bookingStatusSchema.optional(),
-  cinemaId: uuid.optional(),
-  dateFrom: z.iso.date().optional(),
-  dateTo: z.iso.date().optional(),
-  sort: z.enum(['createdAt', 'startsAt', 'totalAmount', 'status']).default('createdAt'),
-  order: z.enum(['asc', 'desc']).default('desc'),
-});
+export const listAdminBookingsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(100_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    q: z.string().trim().max(120).optional(),
+    status: bookingStatusSchema.optional(),
+    cinemaId: uuid.optional(),
+    dateFrom: z.iso.date().optional(),
+    dateTo: z.iso.date().optional(),
+    sort: z.enum(['createdAt', 'startsAt', 'totalAmount', 'status']).default('createdAt'),
+    order: z.enum(['asc', 'desc']).default('desc'),
+  })
+  .refine((data) => !data.dateFrom || !data.dateTo || data.dateFrom <= data.dateTo, {
+    message: 'Ngày bắt đầu không được lớn hơn ngày kết thúc',
+    path: ['dateTo'],
+  });
 
 export const adminBookingIdParamSchema = z.object({
   id: uuid,

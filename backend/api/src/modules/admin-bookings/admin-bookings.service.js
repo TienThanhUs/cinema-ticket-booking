@@ -13,5 +13,9 @@ export function createAdminBookingsService({ adminBookingsRepo }) {
       }
       return booking;
     },
+
+    cancel(id, { reason } = {}) {
+      return adminBookingsRepo.cancel(id, { reason });
+    },
   };
 }

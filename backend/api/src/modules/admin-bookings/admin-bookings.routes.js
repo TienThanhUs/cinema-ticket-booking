@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { adminBookingIdParamSchema, listAdminBookingsQuerySchema } from '@cinema/shared';
+import {
+  adminBookingIdParamSchema,
+  adminCancelBookingInputSchema,
+  listAdminBookingsQuerySchema,
+} from '@cinema/shared';
 import { authenticate } from '../../middlewares/authenticate.js';
 import { authorize, scopeToCinema } from '../../middlewares/authorize.js';
 import { noStore } from '../../middlewares/security.js';
@@ -17,8 +21,8 @@ export function createAdminBookingsRouter({ adminBookingsRepo }) {
 
   router.get(
     '/',
-    scopeToCinema(),
     validate({ query: listAdminBookingsQuerySchema }),
+    scopeToCinema((req) => req.validated.query.cinemaId),
     controller.list
   );
 
@@ -27,6 +31,13 @@ export function createAdminBookingsRouter({ adminBookingsRepo }) {
     validate({ params: adminBookingIdParamSchema }),
     scopeToCinema((req) => adminBookingsRepo.cinemaIdForBooking(req.validated.params.id)),
     controller.getById
+  );
+
+  router.post(
+    '/:id/cancel',
+    validate({ params: adminBookingIdParamSchema, body: adminCancelBookingInputSchema }),
+    scopeToCinema((req) => adminBookingsRepo.cinemaIdForBooking(req.validated.params.id)),
+    controller.cancel
   );
 
   return router;
