@@ -42,6 +42,8 @@ const ConcessionsAdminPage = lazy(() =>
   import('./features/checkout/concessions-admin.jsx').then((m) => ({ default: m.Component }))
 );
 const MoviesManagementPage = lazy(() => import('@/features/movies/pages/MoviesManagementPage'));
+const MoviesHomePage = lazy(() => import('@/features/movies/pages/MoviesHomePage'));
+const MovieDetailPage = lazy(() => import('@/features/movies/pages/MovieDetailPage'));
 const CinemasManagementPage = lazy(() => import('@/features/cinemas/pages/CinemasManagementPage'));
 const RoomsManagementPage = lazy(() => import('@/features/rooms/pages/RoomsManagementPage'));
 const ShowtimesManagementPage = lazy(
@@ -94,12 +96,7 @@ const router = createBrowserRouter([
       },
       {
         index: true,
-        element: withSuspense(
-          <PlaceholderPage
-            title="Phim đang chiếu"
-            description="Danh sách phim, tìm kiếm gợi ý tự động và lịch chiếu nhanh (Phần 2)."
-          />
-        ),
+        element: withSuspense(<MoviesHomePage />),
       },
       {
         path: 'showtimes',
@@ -107,12 +104,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'movies/:id',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Chi tiết phim"
-            description="Thông tin phim, trailer và danh sách suất chiếu (Phần 2)."
-          />
-        ),
+        element: withSuspense(<MovieDetailPage />),
       },
       {
         path: 'booking/:showtimeId',

@@ -114,8 +114,8 @@ test('admin creates a concession and takes it off sale', async ({ page }) => {
       contentType: 'application/json',
       body: JSON.stringify({
         data: {
-          accessToken: 'fixture-admin-token',
-          user: { id: 'test-admin', role: 'admin', fullName: 'Quản trị viên kiểm thử' },
+          accessToken: 'checkout-test-admin',
+          user: { id: 'test-admin', role: 'admin', fullName: 'Quản trị kiểm thử' },
         },
       }),
     })
@@ -196,7 +196,5 @@ test('staff check-in rejects unknown and cancelled tickets', async ({ page, requ
   await expect(page.getByRole('alert')).toContainText('Không tìm thấy vé');
   await input.fill(bookingCode);
   await submit.click();
-  await expect(page.getByRole('alert')).toContainText(
-    'Vé chưa thanh toán, đã hết hạn hoặc suất chiếu chưa mở bán'
-  );
+  await expect(page.getByRole('alert')).toContainText('đã bị hủy');
 });

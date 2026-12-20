@@ -2,9 +2,9 @@ import { Router } from 'express';
 import {
   listMoviesQuerySchema,
   listGenresQuerySchema,
+  movieIdentifierParamSchema,
   movieIdParamSchema,
   movieInputSchema,
-  movieSlugParamSchema,
 } from '@cinema/shared';
 import { authenticate } from '../../middlewares/authenticate.js';
 import { authorize } from '../../middlewares/authorize.js';
@@ -17,7 +17,11 @@ export function createPublicMoviesRouter({ moviesRepo }) {
   const router = Router();
   const controller = createMoviesController({ moviesService: createMoviesService({ moviesRepo }) });
   router.get('/', validate({ query: listMoviesQuerySchema }), controller.listPublic);
-  router.get('/:slug', validate({ params: movieSlugParamSchema }), controller.getPublishedBySlug);
+  router.get(
+    '/:identifier',
+    validate({ params: movieIdentifierParamSchema }),
+    controller.getPublishedByIdentifier
+  );
   return router;
 }
 
