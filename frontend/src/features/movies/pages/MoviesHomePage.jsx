@@ -143,6 +143,14 @@ export default function MoviesHomePage() {
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
           Tìm bộ phim bạn muốn xem và chọn suất chiếu phù hợp.
         </p>
+        {import.meta.env.VITE_CHECKOUT_DEMO === 'true' && (
+          <Link
+            to="/demo/checkout"
+            className="mt-5 inline-flex min-h-11 items-center border border-white px-4 py-2 text-sm font-bold text-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Thử demo đặt vé
+          </Link>
+        )}
 
         <form className="relative mt-7 max-w-2xl" role="search" onSubmit={submitSearch}>
           <label className="sr-only" htmlFor="movie-search">
