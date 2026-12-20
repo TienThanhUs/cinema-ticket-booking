@@ -5867,6 +5867,707 @@ paths:
                   - type
                   - title
                   - status
+  /api/v1/admin/bookings:
+    get:
+      operationId: listAdminBookings
+      tags:
+        - Admin Bookings
+      summary: Danh sách đơn đặt chỗ phân trang, lọc theo rạp (manager tự động khóa
+        phạm vi rạp)
+      security: &a12
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+        - schema:
+            type: string
+            maxLength: 120
+          required: false
+          name: q
+          in: query
+        - schema:
+            type: string
+            enum:
+              - pending
+              - paid
+              - expired
+              - cancelled
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: cinemaId
+          in: query
+        - schema:
+            type: string
+            format: date
+          required: false
+          name: dateFrom
+          in: query
+        - schema:
+            type: string
+            format: date
+          required: false
+          name: dateTo
+          in: query
+        - schema:
+            type: string
+            enum:
+              - createdAt
+              - startsAt
+              - totalAmount
+              - status
+            default: createdAt
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+          required: false
+          name: order
+          in: query
+      responses:
+        "200":
+          description: Danh sách đơn đặt chỗ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        bookingCode:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        status:
+                          type: string
+                          enum:
+                            - pending
+                            - paid
+                            - expired
+                            - cancelled
+                        totalAmount:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000000
+                        seatCount:
+                          type: integer
+                          minimum: 0
+                        seatCodes:
+                          type: array
+                          items:
+                            type: string
+                        customerName:
+                          type: string
+                        customerEmail:
+                          type: string
+                        customerPhone:
+                          type: string
+                        createdAt:
+                          type: string
+                          format: date-time
+                        expiresAt:
+                          type: string
+                          format: date-time
+                        paidAt:
+                          type:
+                            - string
+                            - "null"
+                          format: date-time
+                        cancelledAt:
+                          type:
+                            - string
+                            - "null"
+                          format: date-time
+                        checkedInAt:
+                          type:
+                            - string
+                            - "null"
+                          format: date-time
+                        showtime:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            movieId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            movieTitle:
+                              type: string
+                            cinemaId:
+                              type:
+                                - string
+                                - "null"
+                              format: uuid
+                            cinemaName:
+                              type: string
+                            screenName:
+                              type: string
+                            format:
+                              type:
+                                - string
+                                - "null"
+                              enum:
+                                - 2d
+                                - 3d
+                                - imax
+                                - null
+                            startsAt:
+                              type: string
+                              format: date-time
+                            status:
+                              type: string
+                              enum:
+                                - scheduled
+                                - on_sale
+                                - started
+                                - completed
+                                - cancelled
+                          required:
+                            - id
+                            - movieId
+                            - movieTitle
+                            - cinemaId
+                            - cinemaName
+                            - screenName
+                            - format
+                            - startsAt
+                            - status
+                      required:
+                        - id
+                        - bookingCode
+                        - status
+                        - totalAmount
+                        - seatCount
+                        - seatCodes
+                        - customerName
+                        - customerEmail
+                        - customerPhone
+                        - createdAt
+                        - expiresAt
+                        - paidAt
+                        - cancelledAt
+                        - checkedInAt
+                        - showtime
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                      - totalPages
+                required:
+                  - data
+                  - meta
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "403":
+          description: Không có quyền hoặc truy vấn ngoài cụm rạp được phân công
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Tham số lọc hoặc phân trang không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/bookings/{id}:
+    get:
+      operationId: getAdminBookingById
+      tags:
+        - Admin Bookings
+      summary: Xem chi tiết một đơn đặt chỗ kèm ghế và trạng thái check-in
+      security: *a12
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Chi tiết đơn đặt chỗ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      bookingCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 64
+                      status:
+                        type: string
+                        enum:
+                          - pending
+                          - paid
+                          - expired
+                          - cancelled
+                      totalAmount:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      seatCount:
+                        type: integer
+                        minimum: 0
+                      seatCodes:
+                        type: array
+                        items:
+                          type: string
+                      customerName:
+                        type: string
+                      customerEmail:
+                        type: string
+                      customerPhone:
+                        type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                      expiresAt:
+                        type: string
+                        format: date-time
+                      paidAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      cancelledAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      checkedInAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      showtime:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          movieId:
+                            type:
+                              - string
+                              - "null"
+                            format: uuid
+                          movieTitle:
+                            type: string
+                          cinemaId:
+                            type:
+                              - string
+                              - "null"
+                            format: uuid
+                          cinemaName:
+                            type: string
+                          screenName:
+                            type: string
+                          format:
+                            type:
+                              - string
+                              - "null"
+                            enum:
+                              - 2d
+                              - 3d
+                              - imax
+                              - null
+                          startsAt:
+                            type: string
+                            format: date-time
+                          status:
+                            type: string
+                            enum:
+                              - scheduled
+                              - on_sale
+                              - started
+                              - completed
+                              - cancelled
+                        required:
+                          - id
+                          - movieId
+                          - movieTitle
+                          - cinemaId
+                          - cinemaName
+                          - screenName
+                          - format
+                          - startsAt
+                          - status
+                      cancellationReason:
+                        type:
+                          - string
+                          - "null"
+                      checkedInBy:
+                        type:
+                          - string
+                          - "null"
+                      seats:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            seatCode:
+                              type: string
+                            seatType:
+                              type: string
+                              enum:
+                                - standard
+                                - vip
+                                - couple
+                            unitPrice:
+                              type: integer
+                              minimum: 0
+                              maximum: 100000000
+                          required:
+                            - seatCode
+                            - seatType
+                            - unitPrice
+                    required:
+                      - id
+                      - bookingCode
+                      - status
+                      - totalAmount
+                      - seatCount
+                      - seatCodes
+                      - customerName
+                      - customerEmail
+                      - customerPhone
+                      - createdAt
+                      - expiresAt
+                      - paidAt
+                      - cancelledAt
+                      - checkedInAt
+                      - showtime
+                      - cancellationReason
+                      - checkedInBy
+                      - seats
+                required:
+                  - data
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "403":
+          description: Không có quyền trên cụm rạp của đơn đặt chỗ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "404":
+          description: Không tìm thấy đơn đặt chỗ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: bookingId không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+  /api/v1/admin/bookings/{id}/cancel:
+    post:
+      operationId: cancelAdminBooking
+      tags:
+        - Admin Bookings
+      summary: Hủy đơn đặt chỗ (chặn khi vé đã check-in hoặc suất chiếu đã bắt đầu) và
+        nhả ghế
+      security: *a12
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 255
+              additionalProperties: false
+      responses:
+        "200":
+          description: Đơn đặt chỗ đã được hủy và ghế đã được mở bán lại
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      bookingCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 64
+                      status:
+                        type: string
+                        enum:
+                          - cancelled
+                      cancelledAt:
+                        type: string
+                        format: date-time
+                      cancellationReason:
+                        type:
+                          - string
+                          - "null"
+                    required:
+                      - id
+                      - bookingCode
+                      - status
+                      - cancelledAt
+                      - cancellationReason
+                required:
+                  - data
+        "401":
+          description: Chưa xác thực
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "403":
+          description: Không có quyền trên cụm rạp của đơn đặt chỗ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "404":
+          description: Không tìm thấy đơn đặt chỗ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "409":
+          description: Vé đã check-in, suất chiếu đã bắt đầu hoặc trạng thái không thể hủy
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
+        "422":
+          description: Dữ liệu đầu vào không hợp lệ
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  title:
+                    type: string
+                  status:
+                    type: integer
+                  detail:
+                    type: string
+                required:
+                  - type
+                  - title
+                  - status
   /healthz:
     get:
       operationId: getHealthz
@@ -6709,7 +7410,7 @@ paths:
       tags:
         - Auth
       summary: Lấy thông tin hồ sơ người dùng đang đăng nhập
-      security: &a12
+      security: &a13
         - bearerAuth: []
       responses:
         "200":
@@ -6808,7 +7509,7 @@ paths:
       tags:
         - Auth
       summary: Cập nhật họ tên và số điện thoại cá nhân
-      security: *a12
+      security: *a13
       requestBody:
         content:
           application/json:
@@ -6955,7 +7656,7 @@ paths:
       tags:
         - Auth
       summary: Đổi mật khẩu và thu hồi toàn bộ Refresh Token cũ
-      security: *a12
+      security: *a13
       requestBody:
         content:
           application/json:
@@ -7059,7 +7760,7 @@ paths:
       tags:
         - Users
       summary: Danh sách người dùng có phân trang, tìm kiếm và lọc (Admin)
-      security: *a12
+      security: *a13
       parameters:
         - schema:
             type: integer
@@ -7304,7 +8005,7 @@ paths:
       tags:
         - Users
       summary: Tạo tài khoản nhân viên, quản lý rạp hoặc quản trị viên (Admin)
-      security: *a12
+      security: *a13
       requestBody:
         content:
           application/json:
@@ -7542,7 +8243,7 @@ paths:
       tags:
         - Users
       summary: Xem chi tiết người dùng theo ID (Admin)
-      security: *a12
+      security: *a13
       parameters:
         - schema:
             type: string
@@ -7709,7 +8410,7 @@ paths:
       tags:
         - Users
       summary: Cập nhật vai trò, cụm rạp hoặc khóa/mở khóa tài khoản (Admin)
-      security: *a12
+      security: *a13
       parameters:
         - schema:
             type: string
@@ -7970,7 +8671,7 @@ paths:
       tags:
         - Reports
       summary: Thống kê tổng quan doanh thu, vé bán, tỉ lệ lấp đầy (Admin/Manager)
-      security: *a12
+      security: *a13
       parameters:
         - schema:
             type: string
@@ -8146,7 +8847,7 @@ paths:
       tags:
         - Reports
       summary: Thống kê doanh thu theo thời gian, phim và cụm rạp (Admin/Manager)
-      security: *a12
+      security: *a13
       parameters:
         - schema:
             type: string
@@ -8313,7 +9014,7 @@ paths:
       tags:
         - Reports
       summary: Thống kê tỉ lệ lấp đầy theo cụm rạp và phim (Admin/Manager)
-      security: *a12
+      security: *a13
       parameters:
         - schema:
             type: string

@@ -48,6 +48,9 @@ const RoomsManagementPage = lazy(() => import('@/features/rooms/pages/RoomsManag
 const ShowtimesManagementPage = lazy(
   () => import('@/features/showtimes/pages/ShowtimesManagementPage')
 );
+const BookingsManagementPage = lazy(
+  () => import('@/features/bookings/pages/BookingsManagementPage')
+);
 const PricingManagementPage = lazy(() => import('@/features/pricing/pages/PricingManagementPage'));
 
 const queryClient = new QueryClient({
@@ -165,7 +168,7 @@ const router = createBrowserRouter([
           },
           {
             path: 'bookings',
-            element: withSuspense(<PlaceholderPage title="Quản lý đặt chỗ" />),
+            element: withSuspense(<BookingsManagementPage />),
           },
         ],
       },
@@ -176,7 +179,6 @@ const router = createBrowserRouter([
       {
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
-          { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'concessions', element: withSuspense(<ConcessionsAdminPage />) },
           { path: 'movies', element: withSuspense(<MoviesManagementPage />) },
