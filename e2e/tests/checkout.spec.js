@@ -114,8 +114,8 @@ test('admin creates a concession and takes it off sale', async ({ page }) => {
       contentType: 'application/json',
       body: JSON.stringify({
         data: {
-          accessToken: 'test-admin-access-token',
-          user: { id: 'test-admin', role: 'admin', fullName: 'Quản trị viên kiểm thử' },
+          accessToken: 'checkout-test-admin',
+          user: { id: 'test-admin', role: 'admin', fullName: 'Quản trị kiểm thử' },
         },
       }),
     })

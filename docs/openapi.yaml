@@ -2229,6 +2229,16 @@ paths:
         - schema:
             type: string
             enum:
+              - "true"
+              - "false"
+            description: Lọc phim có hoặc không có suất on_sale trong tương lai
+          required: false
+          description: Lọc phim có hoặc không có suất on_sale trong tương lai
+          name: nowShowing
+          in: query
+        - schema:
+            type: string
+            enum:
               - draft
               - published
               - archived
@@ -2364,20 +2374,22 @@ paths:
                   - type
                   - title
                   - status
-  /api/v1/movies/{slug}:
+  /api/v1/movies/{identifier}:
     get:
-      operationId: getPublishedMovieBySlug
+      operationId: getPublishedMovieByIdentifier
       tags:
         - Movies
-      summary: Xem phim đã phát hành theo slug
+      summary: Xem phim đã phát hành theo slug hoặc UUID
       security: []
       parameters:
         - schema:
             type: string
             minLength: 1
             maxLength: 255
+            description: UUID hoặc slug phim
           required: true
-          name: slug
+          description: UUID hoặc slug phim
+          name: identifier
           in: path
       responses:
         "200":
@@ -2506,6 +2518,16 @@ paths:
             format: uuid
           required: false
           name: genreId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: Lọc phim có hoặc không có suất on_sale trong tương lai
+          required: false
+          description: Lọc phim có hoặc không có suất on_sale trong tương lai
+          name: nowShowing
           in: query
         - schema:
             type: string

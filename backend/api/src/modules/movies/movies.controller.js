@@ -18,9 +18,9 @@ export function createMoviesController({ moviesService }) {
       }
     },
 
-    async getPublishedBySlug(req, res, next) {
+    async getPublishedByIdentifier(req, res, next) {
       try {
-        const movie = await moviesService.getPublishedBySlug(req.validated.params.slug);
+        const movie = await moviesService.getPublishedByIdentifier(req.validated.params.identifier);
         return res.status(200).json({ data: movie });
       } catch (error) {
         return next(error);
