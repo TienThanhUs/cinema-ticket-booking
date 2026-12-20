@@ -1,6 +1,8 @@
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
+  bookingHistoryDto,
+  bookingHistoryQuery,
   cancelBookingInput,
   checkinInput,
   checkinResultDto,
@@ -19,6 +21,7 @@ import {
   createBooking,
   createSeatHold,
   getBookingById,
+  getBookingHistory,
   getSeatMap,
   releaseSeatHold,
 } from './service.js';
@@ -150,6 +153,22 @@ export function mountSeatBooking(
       return next(err);
     }
   });
+
+  app.get(
+    '/api/v1/bookings/me',
+    authenticate,
+    authorize('customer'),
+    async (req, res, next) => {
+      try {
+        const { page, pageSize } = validated(bookingHistoryQuery, req.query);
+        const result = await getBookingHistory(db, { userId: req.user.id, page, pageSize });
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).json(bookingHistoryDto.parse(result));
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
 
   app.get('/api/v1/bookings/:id', optionalUser, async (req, res, next) => {
     try {

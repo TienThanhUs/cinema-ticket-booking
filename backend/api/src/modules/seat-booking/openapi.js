@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   bookingDto,
+  bookingHistoryDto,
+  bookingHistoryQuery,
   cancelBookingInput,
   checkinInput,
   checkinResultDto,
@@ -149,6 +151,29 @@ export function registerSeatBookingOpenApi(registry) {
       404: problem,
       409: problem,
       422: problem,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/v1/bookings/me',
+    operationId: 'getMyBookingHistory',
+    summary: 'List the authenticated customer’s bookings, newest first',
+    tags: ['Seat Booking'],
+    security: [{ bearerAuth: [] }],
+    request: { query: bookingHistoryQuery },
+    responses: {
+      200: {
+        description: 'Paginated booking history',
+        headers: {
+          'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } },
+        },
+        content: json(bookingHistoryDto),
+      },
+      401: problem,
+      403: problem,
+      422: problem,
+      429: problem,
     },
   });
 

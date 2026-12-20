@@ -871,4 +871,78 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(stillPayment.status).toBe('payment');
     });
   });
+
+  describe('GET /api/v1/bookings/me', () => {
+    const path = '/api/v1/bookings/me';
+
+    it('returns a private page containing only the customer history DTO', async () => {
+      await insertHistoryBookings(db);
+      const authorization = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const res = await request(app).get(path).set('authorization', authorization).query({
+        page: 2,
+        pageSize: 2,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        data: [
+          {
+            id: HISTORY_BOOKING_IDS[0],
+            bookingCode: HISTORY_BOOKING_IDS[0].replaceAll('-', ''),
+            status: 'paid',
+            totalAmount: 120_000,
+            createdAt: '2026-12-19T10:00:00.000Z',
+            showtime: {
+              id: SHOWTIME_ID,
+              movieTitle: expect.any(String),
+              cinemaName: expect.any(String),
+              screenName: expect.any(String),
+              startsAt: expect.any(String),
+            },
+          },
+        ],
+        meta: { page: 2, pageSize: 2, total: 3 },
+      });
+
+      const detail = await request(app)
+        .get(`/api/v1/bookings/${HISTORY_BOOKING_IDS[0]}`)
+        .set('authorization', authorization);
+      expect(detail.status).toBe(200);
+      expect(detail.body.data.id).toBe(HISTORY_BOOKING_IDS[0]);
+    });
+
+    it('returns an empty page with default pagination for a customer without bookings', async () => {
+      await insertHistoryBookings(db);
+      const token = await signUserJwt('new-customer');
+      const res = await request(app).get(path).set('authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({ data: [], meta: { page: 1, pageSize: 20, total: 0 } });
+    });
+
+    it('requires valid customer authentication', async () => {
+      expect((await request(app).get(path)).status).toBe(401);
+      expect((await request(app).get(path).set('authorization', 'Bearer invalid')).status).toBe(401);
+
+      const token = await signAccessToken({ id: 'history-admin', role: 'admin' });
+      expect((await request(app).get(path).set('authorization', `Bearer ${token}`)).status).toBe(403);
+    });
+
+    it('rejects invalid pagination and a client-supplied owner', async () => {
+      const authorization = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const oversizedPage = await request(app)
+        .get(path)
+        .set('authorization', authorization)
+        .query({ pageSize: 101 });
+      expect(oversizedPage.status).toBe(422);
+
+      const suppliedOwner = await request(app)
+        .get(path)
+        .set('authorization', authorization)
+        .query({ userId: OTHER_HISTORY_USER_ID });
+      expect(suppliedOwner.status).toBe(422);
+    });
+  });
 });
