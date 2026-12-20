@@ -32,6 +32,10 @@ export const listMoviesQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(120).optional(),
   genreId: z.uuid().optional(),
+  nowShowing: z
+    .enum(['true', 'false'])
+    .optional()
+    .describe('Lọc phim có hoặc không có suất on_sale trong tương lai'),
   status: movieStatusSchema.optional(),
   sort: z.enum(['title', 'releaseDate', 'createdAt']).default('title'),
   order: z.enum(['asc', 'desc']).default('asc'),
@@ -51,6 +55,9 @@ export const genreDtoSchema = z.object({
 
 export const movieIdParamSchema = z.object({ id: z.uuid() });
 export const movieSlugParamSchema = z.object({ slug: z.string().min(1).max(255) });
+export const movieIdentifierParamSchema = z.object({
+  identifier: z.string().min(1).max(255).describe('UUID hoặc slug phim'),
+});
 
 export const movieDtoSchema = z.object({
   id: z.uuid(),
