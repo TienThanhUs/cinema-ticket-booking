@@ -108,6 +108,18 @@ test('checkout layout stays within the viewport at all three required widths', a
 });
 
 test('admin creates a concession and takes it off sale', async ({ page }) => {
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: {
+          accessToken: 'test-admin-access-token',
+          user: { id: 'test-admin', role: 'admin', fullName: 'Quản trị viên kiểm thử' },
+        },
+      }),
+    })
+  );
   await page.goto('/demo/checkout');
   await page.getByRole('button', { name: 'Mở quản trị bắp nước' }).click();
   const name = 'AAA kiểm thử ' + Date.now();
