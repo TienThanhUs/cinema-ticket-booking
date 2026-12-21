@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import {
   Area,
   AreaChart,
@@ -22,36 +24,70 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthState } from '@/features/auth/useAuth';
 import { apiFetch } from '@/lib/api';
+import { downloadCsv } from '@/lib/csv';
+
+const ALLOWED_GROUP_BY = new Set(['day', 'week', 'month']);
 
 export default function ReportsDashboardPage() {
   const { user } = useAuthState();
   const isManager = user?.role === 'manager';
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [groupBy, setGroupBy] = useState('day');
+  const [from, setFrom] = useState(() => searchParams.get('from') ?? '');
+  const [to, setTo] = useState(() => searchParams.get('to') ?? '');
+  const [groupBy, setGroupBy] = useState(() => {
+    const initial = searchParams.get('groupBy');
+    return initial && ALLOWED_GROUP_BY.has(initial) ? initial : 'day';
+  });
+  const [cinemaId, setCinemaId] = useState(() =>
+    isManager ? '' : (searchParams.get('cinemaId') ?? '')
+  );
+
+  const isDateRangeInvalid = Boolean(from && to && from > to);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (from) next.set('from', from);
+    if (to) next.set('to', to);
+    if (groupBy !== 'day') next.set('groupBy', groupBy);
+    if (!isManager && cinemaId) next.set('cinemaId', cinemaId);
+    setSearchParams(next, { replace: true });
+  }, [from, to, groupBy, isManager, cinemaId, setSearchParams]);
+
+  const { data: cinemasRes } = useQuery({
+    queryKey: ['admin-cinemas-options'],
+    queryFn: () => apiFetch('/api/v1/admin/cinemas?pageSize=100'),
+    enabled: !isManager,
+    staleTime: 5 * 60_000,
+  });
+  const cinemas = cinemasRes?.data || [];
 
   const queryParams = new URLSearchParams({ groupBy });
   if (from) queryParams.set('from', from);
   if (to) queryParams.set('to', to);
   if (isManager && user?.cinemaId) {
     queryParams.set('cinemaId', user.cinemaId);
+  } else if (cinemaId) {
+    queryParams.set('cinemaId', cinemaId);
   }
   const qs = queryParams.toString();
 
   const overviewQuery = useQuery({
     queryKey: ['reports', 'overview', qs],
     queryFn: () => apiFetch(`/api/v1/reports/overview?${qs}`),
+    enabled: !isDateRangeInvalid,
   });
 
   const revenueQuery = useQuery({
     queryKey: ['reports', 'revenue', qs],
     queryFn: () => apiFetch(`/api/v1/reports/revenue?${qs}`),
+    enabled: !isDateRangeInvalid,
   });
 
   const occupancyQuery = useQuery({
     queryKey: ['reports', 'occupancy', qs],
     queryFn: () => apiFetch(`/api/v1/reports/occupancy?${qs}`),
+    enabled: !isDateRangeInvalid,
   });
 
   const isLoading = overviewQuery.isLoading || revenueQuery.isLoading || occupancyQuery.isLoading;
@@ -64,6 +100,18 @@ export default function ReportsDashboardPage() {
   const byMovie = revenueQuery.data?.data?.byMovie || [];
   const byCinema = occupancyQuery.data?.data?.byCinema || [];
 
+  function handleExportRevenueCsv() {
+    const headers = ['Kỳ thống kê', 'Doanh thu (VND)', 'Số vé bán', 'Số đơn đặt'];
+    const rows = revenueSeries.map((row) => [
+      row.period,
+      row.revenue,
+      row.ticketsSold,
+      row.bookingsCount,
+    ]);
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+    downloadCsv(`revenue-report-${today}.csv`, headers, rows);
+  }
+
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b-[3px] border-foreground pb-3">
@@ -75,16 +123,32 @@ export default function ReportsDashboardPage() {
             Thống kê doanh thu &amp; tỉ lệ lấp đầy
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isManager && <Badge variant="secondary">Phạm vi: Cụm rạp của bạn</Badge>}
           {source === 'sample' && <Badge variant="warning">Dữ liệu mẫu (chờ bảng bookings)</Badge>}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isDateRangeInvalid || revenueSeries.length === 0}
+            onClick={handleExportRevenueCsv}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Xuất CSV</span>
+          </Button>
         </div>
       </div>
+
+      {isDateRangeInvalid && (
+        <Alert variant="destructive">
+          <AlertDescription>Từ ngày không được lớn hơn Đến ngày.</AlertDescription>
+        </Alert>
+      )}
 
       {/* Filters */}
       <Card>
         <CardContent className="pt-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1.5">
               <Label htmlFor="report-from">Từ ngày</Label>
               <Input
@@ -115,6 +179,23 @@ export default function ReportsDashboardPage() {
                 <option value="month">Theo tháng</option>
               </Select>
             </div>
+            {!isManager && (
+              <div className="space-y-1.5">
+                <Label htmlFor="report-cinema">Cụm rạp</Label>
+                <Select
+                  id="report-cinema"
+                  value={cinemaId}
+                  onChange={(e) => setCinemaId(e.target.value)}
+                >
+                  <option value="">Tất cả cụm rạp</option>
+                  {cinemas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div className="flex items-end">
               <Button
                 variant="outline"
@@ -123,6 +204,7 @@ export default function ReportsDashboardPage() {
                   setFrom('');
                   setTo('');
                   setGroupBy('day');
+                  setCinemaId('');
                 }}
               >
                 Đặt lại bộ lọc

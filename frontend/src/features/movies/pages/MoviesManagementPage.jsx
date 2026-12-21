@@ -277,6 +277,7 @@ export default function MoviesManagementPage() {
       }),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin-movies'] });
+      queryClient.invalidateQueries({ queryKey: ['public-movies'] });
       setNotice({ type: 'success', text: variables.id ? 'Đã cập nhật phim.' : 'Đã thêm phim.' });
     },
   });
@@ -284,6 +285,7 @@ export default function MoviesManagementPage() {
     mutationFn: (id) => apiFetch(`${MOVIES_URL}/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-movies'] });
+      queryClient.invalidateQueries({ queryKey: ['public-movies'] });
       setArchiveTarget(null);
       setNotice({ type: 'success', text: 'Đã lưu trữ phim.' });
     },

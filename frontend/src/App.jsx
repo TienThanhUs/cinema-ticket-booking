@@ -32,6 +32,7 @@ const BookingLookupPage = lazy(() =>
 );
 
 const SeatSelectionPage = lazy(() => import('@/features/seat-booking/SeatSelectionPage'));
+const PublicShowtimesPage = lazy(() => import('@/features/showtimes/pages/PublicShowtimesPage'));
 const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDetailPage'));
 
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
@@ -41,10 +42,15 @@ const ConcessionsAdminPage = lazy(() =>
   import('./features/checkout/concessions-admin.jsx').then((m) => ({ default: m.Component }))
 );
 const MoviesManagementPage = lazy(() => import('@/features/movies/pages/MoviesManagementPage'));
+const MoviesHomePage = lazy(() => import('@/features/movies/pages/MoviesHomePage'));
+const MovieDetailPage = lazy(() => import('@/features/movies/pages/MovieDetailPage'));
 const CinemasManagementPage = lazy(() => import('@/features/cinemas/pages/CinemasManagementPage'));
 const RoomsManagementPage = lazy(() => import('@/features/rooms/pages/RoomsManagementPage'));
 const ShowtimesManagementPage = lazy(
   () => import('@/features/showtimes/pages/ShowtimesManagementPage')
+);
+const BookingsManagementPage = lazy(
+  () => import('@/features/bookings/pages/BookingsManagementPage')
 );
 const PricingManagementPage = lazy(() => import('@/features/pricing/pages/PricingManagementPage'));
 
@@ -93,30 +99,15 @@ const router = createBrowserRouter([
       },
       {
         index: true,
-        element: withSuspense(
-          <PlaceholderPage
-            title="Phim đang chiếu"
-            description="Danh sách phim, tìm kiếm gợi ý tự động và lịch chiếu nhanh (Phần 2)."
-          />
-        ),
+        element: withSuspense(<MoviesHomePage />),
       },
       {
         path: 'showtimes',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Lịch chiếu theo rạp"
-            description="Lọc suất chiếu theo cụm rạp, ngày, định dạng 2D/3D/IMAX và khung giờ (Phần 2)."
-          />
-        ),
+        element: withSuspense(<PublicShowtimesPage />),
       },
       {
         path: 'movies/:id',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Chi tiết phim"
-            description="Thông tin phim, trailer và danh sách suất chiếu (Phần 2)."
-          />
-        ),
+        element: withSuspense(<MovieDetailPage />),
       },
       {
         path: 'booking/:showtimeId',
@@ -173,7 +164,7 @@ const router = createBrowserRouter([
           },
           {
             path: 'bookings',
-            element: withSuspense(<PlaceholderPage title="Quản lý đặt chỗ" />),
+            element: withSuspense(<BookingsManagementPage />),
           },
         ],
       },
@@ -184,7 +175,6 @@ const router = createBrowserRouter([
       {
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
-          { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'concessions', element: withSuspense(<ConcessionsAdminPage />) },
           { path: 'movies', element: withSuspense(<MoviesManagementPage />) },
