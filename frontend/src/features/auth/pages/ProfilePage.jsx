@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthActions, useAuthState } from '@/features/auth/useAuth';
+import { BookingHistory } from '@/features/bookings/components/BookingHistory';
 import { apiFetch } from '@/lib/api';
 
 export default function ProfilePage() {
@@ -214,6 +215,7 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
+      {user?.role === 'customer' && <BookingHistory key={user.id} userId={user.id} />}
     </section>
   );
 }
