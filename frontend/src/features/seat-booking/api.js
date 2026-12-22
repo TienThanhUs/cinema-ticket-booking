@@ -1,5 +1,7 @@
 import { apiFetch } from '../../lib/api.js';
 
+export const BOOKING_HISTORY_QUERY_KEY = ['booking-history'];
+
 export function fetchSeatMap(showtimeId) {
   return apiFetch(`/api/v1/showtimes/${showtimeId}/seats`);
 }

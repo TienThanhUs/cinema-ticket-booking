@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { fetchBookingHistory } from '@/features/seat-booking/api';
+import { BOOKING_HISTORY_QUERY_KEY, fetchBookingHistory } from '@/features/seat-booking/api';
 import { BOOKING_STATUS_META } from '../bookingMeta';
 
 const PAGE_SIZE = 20;
@@ -46,7 +46,7 @@ function BookingHistoryItem({ booking }) {
 export function BookingHistory({ userId }) {
   const [page, setPage] = useState(1);
   const history = useQuery({
-    queryKey: ['booking-history', userId, page],
+    queryKey: [...BOOKING_HISTORY_QUERY_KEY, userId, page],
     queryFn: ({ signal }) => fetchBookingHistory({ page, pageSize: PAGE_SIZE, signal }),
     refetchOnMount: 'always',
     gcTime: 0,
