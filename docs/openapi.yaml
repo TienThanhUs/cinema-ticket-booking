@@ -1970,6 +1970,123 @@ paths:
         "404": *a6
         "409": *a6
         "422": *a6
+  /api/v1/bookings/me:
+    get:
+      operationId: getMyBookingHistory
+      summary: List the authenticated customer’s bookings, newest first
+      tags:
+        - Seat Booking
+      security:
+        - bearerAuth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          required: false
+          name: pageSize
+          in: query
+      responses:
+        "200":
+          description: Paginated booking history
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        bookingCode:
+                          type: string
+                          pattern: ^[A-Za-z0-9_-]{22,64}$
+                        status:
+                          type: string
+                          enum:
+                            - pending
+                            - paid
+                            - expired
+                            - cancelled
+                        totalAmount:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000000
+                        createdAt:
+                          type: string
+                          format: date-time
+                        showtime:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            movieTitle:
+                              type: string
+                            cinemaName:
+                              type: string
+                            screenName:
+                              type: string
+                            startsAt:
+                              type: string
+                              format: date-time
+                          required:
+                            - id
+                            - movieTitle
+                            - cinemaName
+                            - screenName
+                            - startsAt
+                      required:
+                        - id
+                        - bookingCode
+                        - status
+                        - totalAmount
+                        - createdAt
+                        - showtime
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                        minimum: 1
+                        maximum: 100000
+                      pageSize:
+                        type: integer
+                        minimum: 1
+                        maximum: 100
+                      total:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - page
+                      - pageSize
+                      - total
+                required:
+                  - data
+                  - meta
+        "401": *a6
+        "403": *a6
+        "422": *a6
+        "429": *a6
   /api/v1/bookings/{id}:
     get:
       operationId: getBookingById

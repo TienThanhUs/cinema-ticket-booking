@@ -7,13 +7,46 @@ import { webhookSignature } from '@cinema/shared/server/service-auth';
 import knexConfig from '../knexfile.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { cleanupExpiredRecords } from '../src/modules/seat-booking/repository.js';
+import { cleanupExpiredRecords, listBookingsByUser } from '../src/modules/seat-booking/repository.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
 const testDbUrl = process.env.API_TEST_DATABASE_URL;
 const describeDb = testDbUrl ? describe : describe.skip;
 
 const SHOWTIME_ID = '11111111-1111-4111-8111-111111111101';
+const HISTORY_USER_ID = 'history-user-a';
+const OTHER_HISTORY_USER_ID = 'history-user-b';
+const HISTORY_BOOKING_IDS = [
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000002',
+  '20000000-0000-4000-8000-000000000003',
+];
+
+async function insertHistoryBookings(db) {
+  const earlier = new Date('2026-12-19T10:00:00Z');
+  const later = new Date('2026-12-20T10:00:00Z');
+  const fixtures = [
+    { id: HISTORY_BOOKING_IDS[0], user_id: HISTORY_USER_ID, created_at: earlier },
+    { id: HISTORY_BOOKING_IDS[1], user_id: HISTORY_USER_ID, created_at: later },
+    { id: HISTORY_BOOKING_IDS[2], user_id: HISTORY_USER_ID, created_at: later },
+    { id: randomUUID(), user_id: OTHER_HISTORY_USER_ID, created_at: later },
+    { id: randomUUID(), user_id: null, created_at: later, guest_token_hash: 'a'.repeat(64) },
+  ];
+
+  await db('bookings').insert(
+    fixtures.map((fixture) => ({
+      booking_code: fixture.id.replaceAll('-', ''),
+      showtime_id: SHOWTIME_ID,
+      status: 'paid',
+      total_amount: 120_000,
+      customer_name: 'History Test',
+      customer_email: 'history@example.com',
+      customer_phone: '0901234567',
+      expires_at: later,
+      ...fixture,
+    }))
+  );
+}
 
 async function signUserJwt(sub, ttlSeconds = 900) {
   return signAccessToken(
@@ -55,6 +88,49 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
 
     const seats = await db('showtime_seats').where('showtime_id', SHOWTIME_ID).select('*');
     seatsByCode = new Map(seats.map((s) => [s.seat_code, s]));
+  });
+
+  it('paginates only the owner bookings with deterministic ordering and a matching total', async () => {
+    await insertHistoryBookings(db);
+
+    const firstPage = await listBookingsByUser(db, {
+      userId: HISTORY_USER_ID,
+      page: 1,
+      pageSize: 2,
+    });
+    expect(firstPage.total).toBe(3);
+    expect(firstPage.rows.map(({ id }) => id)).toEqual([
+      HISTORY_BOOKING_IDS[2],
+      HISTORY_BOOKING_IDS[1],
+    ]);
+    expect(firstPage.rows[0]).toMatchObject({
+      showtime_id: SHOWTIME_ID,
+      movie_title: expect.any(String),
+      cinema_name: expect.any(String),
+      screen_name: expect.any(String),
+      starts_at: expect.any(Date),
+    });
+
+    const secondPage = await listBookingsByUser(db, {
+      userId: HISTORY_USER_ID,
+      page: 2,
+      pageSize: 2,
+    });
+    expect(secondPage.total).toBe(3);
+    expect(secondPage.rows.map(({ id }) => id)).toEqual([HISTORY_BOOKING_IDS[0]]);
+
+    const pastEnd = await listBookingsByUser(db, { userId: HISTORY_USER_ID, page: 3, pageSize: 2 });
+    expect(pastEnd).toEqual({ rows: [], total: 3 });
+  });
+
+  it('returns an empty history for a user without bookings and rejects a missing owner', async () => {
+    await insertHistoryBookings(db);
+
+    const result = await listBookingsByUser(db, { userId: 'new-customer', page: 1, pageSize: 20 });
+    expect(result).toEqual({ rows: [], total: 0 });
+    await expect(listBookingsByUser(db, { userId: null, page: 1, pageSize: 20 })).rejects.toThrow(
+      'A booking owner is required'
+    );
   });
 
   it('returns seat map under 100ms and handles 404/422', async () => {
@@ -793,6 +869,80 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(notExpiredCleanup.expiredHoldIds).not.toContain(holdId);
       const stillPayment = await db('seat_holds').where('id', holdId).first();
       expect(stillPayment.status).toBe('payment');
+    });
+  });
+
+  describe('GET /api/v1/bookings/me', () => {
+    const path = '/api/v1/bookings/me';
+
+    it('returns a private page containing only the customer history DTO', async () => {
+      await insertHistoryBookings(db);
+      const authorization = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const res = await request(app).get(path).set('authorization', authorization).query({
+        page: 2,
+        pageSize: 2,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        data: [
+          {
+            id: HISTORY_BOOKING_IDS[0],
+            bookingCode: HISTORY_BOOKING_IDS[0].replaceAll('-', ''),
+            status: 'paid',
+            totalAmount: 120_000,
+            createdAt: '2026-12-19T10:00:00.000Z',
+            showtime: {
+              id: SHOWTIME_ID,
+              movieTitle: expect.any(String),
+              cinemaName: expect.any(String),
+              screenName: expect.any(String),
+              startsAt: expect.any(String),
+            },
+          },
+        ],
+        meta: { page: 2, pageSize: 2, total: 3 },
+      });
+
+      const detail = await request(app)
+        .get(`/api/v1/bookings/${HISTORY_BOOKING_IDS[0]}`)
+        .set('authorization', authorization);
+      expect(detail.status).toBe(200);
+      expect(detail.body.data.id).toBe(HISTORY_BOOKING_IDS[0]);
+    });
+
+    it('returns an empty page with default pagination for a customer without bookings', async () => {
+      await insertHistoryBookings(db);
+      const token = await signUserJwt('new-customer');
+      const res = await request(app).get(path).set('authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({ data: [], meta: { page: 1, pageSize: 20, total: 0 } });
+    });
+
+    it('requires valid customer authentication', async () => {
+      expect((await request(app).get(path)).status).toBe(401);
+      expect((await request(app).get(path).set('authorization', 'Bearer invalid')).status).toBe(401);
+
+      const token = await signAccessToken({ id: 'history-admin', role: 'admin' });
+      expect((await request(app).get(path).set('authorization', `Bearer ${token}`)).status).toBe(403);
+    });
+
+    it('rejects invalid pagination and a client-supplied owner', async () => {
+      const authorization = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const oversizedPage = await request(app)
+        .get(path)
+        .set('authorization', authorization)
+        .query({ pageSize: 101 });
+      expect(oversizedPage.status).toBe(422);
+
+      const suppliedOwner = await request(app)
+        .get(path)
+        .set('authorization', authorization)
+        .query({ userId: OTHER_HISTORY_USER_ID });
+      expect(suppliedOwner.status).toBe(422);
     });
   });
 });

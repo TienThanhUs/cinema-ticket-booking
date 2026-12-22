@@ -33,6 +33,11 @@ export function fetchBooking({ bookingId, guestToken }) {
   });
 }
 
+export function fetchBookingHistory({ page, pageSize, signal }) {
+  const query = new URLSearchParams({ page, pageSize });
+  return apiFetch(`/api/v1/bookings/me?${query}`, { signal });
+}
+
 export function cancelBooking({ bookingId, guestToken, reason }) {
   return apiFetch(`/api/v1/bookings/${bookingId}/cancel`, {
     method: 'POST',

@@ -7,6 +7,40 @@ export async function findShowtimeById(db, showtimeId) {
     .first();
 }
 
+export async function listBookingsByUser(db, { userId, page, pageSize }) {
+  if (typeof userId !== 'string' || !userId.trim()) {
+    throw new TypeError('A booking owner is required');
+  }
+
+  return db.transaction(
+    async (trx) => {
+      const ownedBookings = trx('bookings as b').where('b.user_id', userId);
+      const { total } = await ownedBookings.clone().count({ total: 'b.id' }).first();
+      const rows = await ownedBookings
+        .join('showtimes as s', 's.id', 'b.showtime_id')
+        .select(
+          'b.id',
+          'b.booking_code',
+          'b.status',
+          'b.total_amount',
+          'b.created_at',
+          'b.showtime_id',
+          's.movie_title',
+          's.cinema_name',
+          's.screen_name',
+          's.starts_at'
+        )
+        .orderBy('b.created_at', 'desc')
+        .orderBy('b.id', 'desc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+
+      return { rows, total: Number(total) };
+    },
+    { isolationLevel: 'repeatable read', readOnly: true }
+  );
+}
+
 export async function lockShowtimeSeats(trx, showtimeId, seatIds) {
   if (!seatIds.length) return [];
   const sortedIds = [...new Set(seatIds)].sort();
