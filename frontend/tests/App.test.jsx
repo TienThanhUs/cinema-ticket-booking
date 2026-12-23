@@ -20,6 +20,8 @@ describe('App', () => {
   });
 
   it('opens the actual lookup page from desktop and mobile navigation and preserves both URLs', async () => {
+    // Keep loading the real route module outside the navigation assertion timeout.
+    await import('../src/features/checkout/lookup.jsx');
     render(
       <App
         authInitialState={{ status: 'unauthenticated', user: null, error: null }}

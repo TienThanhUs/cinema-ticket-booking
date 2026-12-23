@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Component as Lookup } from '../src/features/checkout/lookup.jsx';
 import { Component as Admin } from '../src/features/checkout/concessions-admin.jsx';
+import { resetTokenStore, setGuestToken } from '../src/features/seat-booking/tokenStore.js';
 import { cartReducer, priceSelection } from '../src/features/checkout/cart.js';
 
 function show(Component) {
@@ -19,6 +20,7 @@ const item = { id: 'popcorn', name: 'Bắp rang bơ', price: 45000, active: true
 
 afterEach(() => {
   cleanup();
+  resetTokenStore();
   vi.unstubAllGlobals();
 });
 
@@ -64,7 +66,60 @@ describe('checkout components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tra cứu' }));
 
     expect(await screen.findByRole('heading', { name: expectedLabel })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Hủy vé' })).not.toBeInTheDocument();
   });
+
+  it.each([200, 409])(
+    'asks for confirmation and handles cancellation response %i',
+    async (status) => {
+      const id = '20000000-0000-4000-8000-000000000001';
+      const code = 'm'.repeat(22);
+      const guestToken = 'g'.repeat(32);
+      const error = 'Chỉ có thể hủy vé trước giờ chiếu tối thiểu 60 phút';
+      setGuestToken(id, guestToken, code);
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            data: {
+              movieTitle: 'Phim kiểm thử',
+              cinemaName: 'Rạp kiểm thử',
+              startsAt: '2026-12-30T10:00:00.000Z',
+              seats: ['A1'],
+              status: 'confirmed',
+              cancellation: { bookingId: id },
+            },
+          })
+        )
+        .mockResolvedValueOnce(
+          status === 200
+            ? Response.json({ data: { id, bookingCode: code, status: 'cancelled' } })
+            : Response.json({ detail: error }, { status })
+        );
+      vi.stubGlobal('fetch', fetch);
+      show(Lookup);
+      fireEvent.change(screen.getByLabelText('Mã đặt chỗ'), { target: { value: code } });
+      fireEvent.click(screen.getByRole('button', { name: 'Tra cứu' }));
+      const cancelButton = await screen.findByRole('button', { name: 'Hủy vé' });
+      fireEvent.click(cancelButton);
+      expect(screen.getByRole('dialog', { name: 'Xác nhận hủy vé' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Giữ lại vé' }));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      fireEvent.click(cancelButton);
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
+
+      if (status === 200) {
+        expect(await screen.findByRole('heading', { name: 'Đã hủy' })).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Hủy vé' })).not.toBeInTheDocument();
+      } else {
+        expect(await screen.findByRole('alert')).toHaveTextContent(error);
+        expect(screen.getByRole('heading', { name: 'Vé đã xác nhận' })).toBeVisible();
+      }
+      expect(fetch.mock.calls[0][1].headers.get('x-guest-token')).toBe(guestToken);
+      expect(fetch.mock.calls[1][0]).toBe(`/api/v1/bookings/${id}/cancel`);
+      expect(fetch.mock.calls[1][1].headers.get('x-guest-token')).toBe(guestToken);
+    }
+  );
 
   it('renders a management table and displays save errors', async () => {
     const fetch = vi.fn(async (_url, request) =>

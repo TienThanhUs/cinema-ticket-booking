@@ -168,7 +168,7 @@ export function SeatSelectionPage() {
       clearActiveHold();
       setHold(null);
       if (data.guestToken) {
-        setGuestToken(data.id, data.guestToken);
+        setGuestToken(data.id, data.guestToken, data.bookingCode);
       }
       navigate(`/bookings/${data.id}`);
     },

@@ -7,6 +7,7 @@ import { webhookSignature } from '@cinema/shared/server/service-auth';
 import knexConfig from '../knexfile.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { hashToken } from '../src/middlewares/seatBookingAuth.js';
 import { cleanupExpiredRecords, listBookingsByUser } from '../src/modules/seat-booking/repository.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
@@ -869,6 +870,92 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(notExpiredCleanup.expiredHoldIds).not.toContain(holdId);
       const stillPayment = await db('seat_holds').where('id', holdId).first();
       expect(stillPayment.status).toBe('payment');
+    });
+  });
+
+  describe('cancellation from booking lookup', () => {
+    const lookupPath = '/api/v1/bookings/lookup';
+    const allowedOrigin = env.CORS_ORIGINS.split(',')[0].trim();
+
+    function lookupTicket(code, headers = {}) {
+      return request(app).post(lookupPath).set(headers).send({ code }).expect(200);
+    }
+
+    async function seedLookupBooking({ userId = null, guestToken = null } = {}) {
+      const id = randomUUID();
+      const code = id.replaceAll('-', '');
+      const seat = seatsByCode.get('A1');
+      await db('bookings').insert({
+        id,
+        booking_code: code,
+        showtime_id: SHOWTIME_ID,
+        user_id: userId,
+        guest_token_hash: guestToken ? hashToken(guestToken) : null,
+        customer_name: 'Lookup Test',
+        customer_email: 'lookup@example.test',
+        customer_phone: '0901234567',
+        total_amount: seat.price,
+        status: 'paid',
+        expires_at: new Date(Date.now() + 600_000),
+      });
+      await db('booking_seats').insert({
+        booking_id: id,
+        showtime_seat_id: seat.id,
+        seat_code: seat.seat_code,
+        seat_type: seat.seat_type,
+        unit_price: seat.price,
+      });
+      return { id, code, cancelPath: `/api/v1/bookings/${id}/cancel` };
+    }
+
+    it('offers cancellation to the owner and rechecks the cutoff on POST', async () => {
+      const { id, code, cancelPath } = await seedLookupBooking({ userId: HISTORY_USER_ID });
+      const owner = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const other = `Bearer ${await signUserJwt(OTHER_HISTORY_USER_ID)}`;
+      const publicResult = await lookupTicket(code);
+      expect(publicResult.body.data).not.toHaveProperty('cancellation');
+      expect(publicResult.body.data.maskedEmail).toBe('l***@example.test');
+      expect(JSON.stringify(publicResult.body)).not.toContain(id);
+      const otherResult = await lookupTicket(code, { authorization: other });
+      expect(otherResult.body.data).not.toHaveProperty('cancellation');
+      await request(app).post(cancelPath).set('authorization', other).expect(404);
+
+      const eligible = await lookupTicket(code, { authorization: owner });
+      expect(eligible.body.data.cancellation).toEqual({ bookingId: id });
+      await db('showtimes')
+        .where({ id: SHOWTIME_ID })
+        .update({ starts_at: new Date(Date.now() - 60_000) });
+      await request(app).post(cancelPath).set('authorization', owner).expect(409);
+      const tooLate = await lookupTicket(code, { authorization: owner });
+      expect(tooLate.body.data).not.toHaveProperty('cancellation');
+    });
+
+    it('supports guest credentials and checks Origin before using the cookie', async () => {
+      const guestToken = 'g'.repeat(32);
+      const { id, code, cancelPath } = await seedLookupBooking({ guestToken });
+      const cookie = `cinema_guest=${guestToken}`;
+      const missingOwner = await lookupTicket(code, { Cookie: `cinema_guest=${'x'.repeat(32)}` });
+      expect(missingOwner.body.data).not.toHaveProperty('cancellation');
+      const headerResult = await lookupTicket(code, { 'x-guest-token': guestToken });
+      expect(headerResult.body.data.cancellation).toEqual({ bookingId: id });
+      const eligible = await lookupTicket(code, { Cookie: cookie }).expect('Cache-Control', 'no-store');
+      expect(eligible.body.data.cancellation).toEqual({ bookingId: id });
+      expect(JSON.stringify(eligible.body)).not.toContain(guestToken);
+
+      await request(app).post(cancelPath).set('Cookie', cookie).expect(403);
+      await request(app)
+        .post(cancelPath)
+        .set('Cookie', cookie)
+        .set('Origin', 'https://untrusted.example')
+        .expect(403);
+      await request(app).post(cancelPath).expect(401);
+      await request(app).post(cancelPath).set('Cookie', cookie).set('Origin', allowedOrigin).expect(200);
+      const after = await lookupTicket(code, { Cookie: cookie });
+      expect(after.body.data.status).toBe('cancelled');
+      expect(after.body.data).not.toHaveProperty('cancellation');
+      expect(await db('booking_seats').where({ booking_id: id }).first('is_active')).toEqual({
+        is_active: false,
+      });
     });
   });
 
