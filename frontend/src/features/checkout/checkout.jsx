@@ -1,4 +1,5 @@
 import { createContext, useContext, useReducer, useState } from 'react';
+import { Minus, Plus } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -17,33 +18,58 @@ function Menu({ items }) {
   if (!items.length) return <p>Hiện không có món đang bán.</p>;
   return (
     <ul className="grid gap-4">
-      {items.map((item) => (
-        <li
-          key={item.id}
-          className="flex items-center justify-between gap-4 border-b border-border pb-3"
-        >
-          <div>
-            <p className="font-medium">{item.name}</p>
-            <p>{item.description}</p>
-            <p>{formatCurrency(item.price)}</p>
-          </div>
-          <Field
-            label="Số lượng"
-            id={item.id}
-            type="number"
-            inputProps={{
-              'aria-label': 'Số lượng ' + item.name,
-              min: 0,
-              max: 20,
-              className:
-                'min-h-11 w-20 rounded-none border border-input bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              value: quantities[item.id] ?? 0,
-              onChange: (event) =>
-                dispatch({ type: 'quantity', id: item.id, quantity: event.target.value }),
-            }}
-          />
-        </li>
-      ))}
+      {items.map((item) => {
+        const qty = quantities[item.id] ?? 0;
+        const setQuantity = (next) => dispatch({ type: 'quantity', id: item.id, quantity: next });
+        return (
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-4 border-b border-border pb-3 last:border-b-0 last:pb-0"
+          >
+            <div>
+              <p className="font-medium">{item.name}</p>
+              <p className="text-sm text-muted-foreground">{item.description}</p>
+              <p className="text-sm font-semibold tabular-nums">{formatCurrency(item.price)}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <label htmlFor={item.id} className="text-xs font-medium text-muted-foreground">
+                Số lượng
+              </label>
+              <div className="inline-flex items-stretch border border-input bg-background">
+                <button
+                  type="button"
+                  aria-label={`Giảm số lượng ${item.name}`}
+                  disabled={qty <= 0}
+                  onClick={() => setQuantity(Math.max(0, qty - 1))}
+                  className="inline-flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                >
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <input
+                  id={item.id}
+                  type="number"
+                  inputMode="numeric"
+                  aria-label={'Số lượng ' + item.name}
+                  min={0}
+                  max={20}
+                  value={qty}
+                  onChange={(event) => setQuantity(event.target.value)}
+                  className="h-10 w-12 border-x border-input bg-background text-center text-sm font-semibold tabular-nums text-foreground [appearance:textfield] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  aria-label={`Tăng số lượng ${item.name}`}
+                  disabled={qty >= 20}
+                  onClick={() => setQuantity(Math.min(20, qty + 1))}
+                  className="inline-flex h-10 w-10 items-center justify-center text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

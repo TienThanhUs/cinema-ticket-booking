@@ -268,9 +268,9 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
                         onClick={() => onToggleSeat(item.toggleSeat)}
                         onKeyDown={(e) => handleKeyDown(e, rowIndex, colIndex)}
                         className={cn(
-                          'inline-flex min-h-11 items-center justify-center rounded-none px-2 text-xs font-semibold transition-colors cursor-pointer',
+                          'inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-none px-1.5 text-xs font-semibold transition-colors cursor-pointer',
                           SEAT_BOOKING_THEME.focusRing,
-                          item.isCouple ? 'min-w-24' : 'min-w-11',
+                          item.isCouple ? 'w-[136px]' : 'w-16',
                           getSeatStyles({ seatType: item.seatType, displayState })
                         )}
                       >
