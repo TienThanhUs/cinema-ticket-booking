@@ -103,6 +103,8 @@ services:
       PAYMENT_URL: http://payment:4001
       NOTIFICATION_URL: http://notification:4002
       INTEGRATION_MODULE: ${API_INTEGRATION_MODULE:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     volumes:
       - api-config:/run/cinema:ro
     ports:

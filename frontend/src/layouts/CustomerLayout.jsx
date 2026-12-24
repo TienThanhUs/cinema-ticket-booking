@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import {
   CalendarClock,
   Film,
@@ -22,6 +22,7 @@ const LEFT_NAV = [
 ];
 
 const RIGHT_NAV = [{ to: '/booking-lookup', label: 'Tra cứu vé' }];
+const AssistantWidget = lazy(() => import('@/features/assistant/AssistantWidget'));
 
 const FOOTER_LINKS = [
   'Câu hỏi thường gặp',
@@ -287,6 +288,12 @@ export default function CustomerLayout() {
           <span>{isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}</span>
         </NavLink>
       </nav>
+      )}
+
+      {!hideMobileBottomNav && (
+        <Suspense fallback={null}>
+          <AssistantWidget />
+        </Suspense>
       )}
     </div>
   );

@@ -4,6 +4,10 @@ import { seedCatalogIds } from './02_catalog.js';
 export const SHOWTIME_IDS = {
   evening: '11111111-1111-4111-8111-111111111101',
   late: '11111111-1111-4111-8111-111111111102',
+  todayDune: '11111111-1111-4111-8111-111111111103',
+  todayLatMat: '11111111-1111-4111-8111-111111111104',
+  tomorrowMai: '11111111-1111-4111-8111-111111111105',
+  tomorrowDune: '11111111-1111-4111-8111-111111111106',
 };
 
 async function buildSeatsForShowtime(knex, showtime) {
@@ -38,6 +42,9 @@ async function buildSeatsForShowtime(knex, showtime) {
 }
 
 export async function seed(knex) {
+  const now = new Date();
+  const hoursFromNow = (hours) => new Date(now.getTime() + hours * 60 * 60 * 1000);
+
   const showtimes = [
     {
       id: SHOWTIME_IDS.evening,
@@ -48,7 +55,7 @@ export async function seed(knex) {
       movie_title: 'Đào, Phở và Piano (IMAX)',
       cinema_name: 'CGV Vincom Đồng Khởi',
       screen_name: 'Phòng IMAX 01',
-      starts_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      starts_at: hoursFromNow(2),
       status: 'on_sale',
     },
     {
@@ -60,15 +67,65 @@ export async function seed(knex) {
       movie_title: 'Mai (2D Phụ đề)',
       cinema_name: 'CGV Sư Vạn Hạnh',
       screen_name: 'Phòng 03',
-      starts_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      starts_at: hoursFromNow(4),
+      status: 'on_sale',
+    },
+    {
+      id: SHOWTIME_IDS.todayDune,
+      movie_id: seedCatalogIds.movies.dune2,
+      room_id: seedCatalogIds.rooms.imax01,
+      cinema_id: seedCatalogIds.cinemas.dongKhoi,
+      format: 'imax',
+      movie_title: 'Dune: Hành Tinh Cát - Phần Hai (IMAX)',
+      cinema_name: 'CGV Vincom Đồng Khởi',
+      screen_name: 'Phòng IMAX 01',
+      starts_at: hoursFromNow(6),
+      status: 'on_sale',
+    },
+    {
+      id: SHOWTIME_IDS.todayLatMat,
+      movie_id: seedCatalogIds.movies.latMat7,
+      room_id: seedCatalogIds.rooms.room03,
+      cinema_id: seedCatalogIds.cinemas.suVanHanh,
+      format: '2d',
+      movie_title: 'Lật Mặt 7: Một Điều Ước (2D)',
+      cinema_name: 'CGV Sư Vạn Hạnh',
+      screen_name: 'Phòng 03',
+      starts_at: hoursFromNow(24),
+      status: 'on_sale',
+    },
+    {
+      id: SHOWTIME_IDS.tomorrowMai,
+      movie_id: seedCatalogIds.movies.mai,
+      room_id: seedCatalogIds.rooms.room03,
+      cinema_id: seedCatalogIds.cinemas.suVanHanh,
+      format: '3d',
+      movie_title: 'Mai (3D)',
+      cinema_name: 'CGV Sư Vạn Hạnh',
+      screen_name: 'Phòng 03',
+      starts_at: hoursFromNow(28),
+      status: 'on_sale',
+    },
+    {
+      id: SHOWTIME_IDS.tomorrowDune,
+      movie_id: seedCatalogIds.movies.dune2,
+      room_id: seedCatalogIds.rooms.imax01,
+      cinema_id: seedCatalogIds.cinemas.dongKhoi,
+      format: 'imax',
+      movie_title: 'Dune: Hành Tinh Cát - Phần Hai (IMAX)',
+      cinema_name: 'CGV Vincom Đồng Khởi',
+      screen_name: 'Phòng IMAX 01',
+      starts_at: hoursFromNow(48),
       status: 'on_sale',
     },
   ];
 
   for (const showtime of showtimes) {
-    const existing = await knex('showtimes').where('id', showtime.id).first('id', 'status');
+    const existing = await knex('showtimes')
+      .where('id', showtime.id)
+      .first('id', 'status', 'starts_at');
     if (existing) {
-      // Preserve the existing schedule and seat snapshots; attach only the new catalog links.
+      const isPast = new Date(existing.starts_at) <= now;
       await knex('showtimes')
         .where('id', showtime.id)
         .update({
@@ -78,21 +135,13 @@ export async function seed(knex) {
           movie_title: showtime.movie_title,
           cinema_name: showtime.cinema_name,
           screen_name: showtime.screen_name,
-          ...(existing.status === 'scheduled' ? { status: showtime.status } : {}),
-          updated_at: knex.fn.now(),
+          ...(isPast ? { starts_at: showtime.starts_at, status: 'on_sale' } : {}),
         });
-    } else {
-      await knex('showtimes').insert({
-        ...showtime,
-        starts_at: new Date(
-          Date.now() + (showtime.id === SHOWTIME_IDS.evening ? 24 : 48) * 60 * 60 * 1000
-        ),
-      });
+      continue;
     }
 
-    const [{ count }] = await knex('showtime_seats').where('showtime_id', showtime.id).count('*');
-    if (Number(count) === 0) {
-      await knex('showtime_seats').insert(await buildSeatsForShowtime(knex, showtime));
-    }
+    await knex('showtimes').insert(showtime);
+    const seats = await buildSeatsForShowtime(knex, showtime);
+    await knex('showtime_seats').insert(seats);
   }
 }
