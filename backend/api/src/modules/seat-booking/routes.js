@@ -14,7 +14,7 @@ import { extractOptionalUser, hashClientIp } from '../../middlewares/seatBooking
 import { authenticate } from '../../middlewares/authenticate.js';
 import { authorize, scopeToCinema } from '../../middlewares/authorize.js';
 import { requireServiceApiKey } from '../../middlewares/serviceAuth.js';
-import { setGuestSession } from '../checkout-routes.js';
+import { getGuestSession, setGuestSession } from '../checkout-routes.js';
 import {
   cancelBooking,
   confirmPayment,
@@ -39,6 +39,7 @@ export function mountSeatBooking(
     serviceAuthMiddleware,
     secureCookies = env.SECURE_COOKIES,
     holdRateLimitMax = env.SEAT_HOLD_RATE_LIMIT_MAX,
+    allowedOrigins = [],
   }
 ) {
   const config = {
@@ -190,14 +191,21 @@ export function mountSeatBooking(
     try {
       const { id } = validated(bookingParamSchema, req.params);
       const body = validated(cancelBookingInput, req.body ?? {});
-      const guestToken = req.get('x-guest-token') || undefined;
+      const userId = req.seatBookingUser?.id ?? null;
+      const headerToken = req.get('x-guest-token');
+      const sessionToken = headerToken ? undefined : getGuestSession(req, res);
+      const trustedOrigin = allowedOrigins.includes(req.get('origin'));
+      if (sessionToken && !trustedOrigin && !userId) {
+        throw new HttpError(403, 'Nguồn yêu cầu không hợp lệ');
+      }
       const data = await cancelBooking(db, {
         bookingId: id,
-        userId: req.seatBookingUser?.id ?? null,
-        guestToken,
+        userId,
+        guestToken: headerToken || (trustedOrigin ? sessionToken : undefined),
         reason: body.reason,
         config,
       });
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ data });
     } catch (err) {
       return next(err);

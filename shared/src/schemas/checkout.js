@@ -83,6 +83,7 @@ export const bookingView = holdDetails
   .extend({
     status: z.enum(['confirmed', 'pending', 'expired', 'cancelled']),
     maskedEmail: z.string().optional(),
+    cancellation: z.object({ bookingId: uuid }).optional(),
   });
 export const ticketEvent = z.strictObject({
   eventId: uuid,

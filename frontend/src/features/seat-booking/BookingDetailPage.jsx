@@ -17,7 +17,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { SEAT_BOOKING_THEME } from './theme.js';
-import { cancelBooking, fetchBooking } from './api.js';
+import { BOOKING_HISTORY_QUERY_KEY, cancelBooking, fetchBooking } from './api.js';
 import { getGuestToken } from './tokenStore.js';
 
 const STATUS_META = {
@@ -33,9 +33,10 @@ export function BookingDetailPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelFeedback, setCancelFeedback] = useState(null);
   const guestToken = getGuestToken(id);
+  const bookingQueryKey = ['booking', id];
 
   const bookingQuery = useQuery({
-    queryKey: ['booking', id],
+    queryKey: bookingQueryKey,
     queryFn: async () => {
       const res = await fetchBooking({ bookingId: id, guestToken });
       return res.data;
@@ -44,11 +45,17 @@ export function BookingDetailPage() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: () => cancelBooking({ bookingId: id, guestToken }),
-    onSuccess: () => {
+    mutationFn: cancelBooking,
+    onSuccess: async ({ data: { status, cancelledAt } }, { bookingId, showtimeId }) => {
+      const detailKey = ['booking', bookingId];
+      await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
+      queryClient.setQueryData(detailKey, (booking) =>
+        booking ? { ...booking, status, cancelledAt } : undefined
+      );
+      void queryClient.invalidateQueries({ queryKey: BOOKING_HISTORY_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['seat-map', showtimeId] });
       setConfirmOpen(false);
       setCancelFeedback({ type: 'success', text: 'Đã hủy đơn đặt chỗ và nhả ghế thành công.' });
-      queryClient.invalidateQueries({ queryKey: ['booking', id] });
     },
     onError: (err) => {
       setConfirmOpen(false);
@@ -201,8 +208,11 @@ export function BookingDetailPage() {
               </Link>
               <Button
                 variant="outline"
-                disabled={!canCancel}
-                onClick={() => setConfirmOpen(true)}
+                disabled={!canCancel || cancelMutation.isPending}
+                onClick={() => {
+                  setCancelFeedback(null);
+                  setConfirmOpen(true);
+                }}
                 className={canCancel ? SEAT_BOOKING_THEME.dangerOutlineButton : undefined}
               >
                 Hủy đặt chỗ
@@ -217,9 +227,16 @@ export function BookingDetailPage() {
         </Card>
       )}
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (!cancelMutation.isPending) setConfirmOpen(open);
+        }}
+        labelledBy="cancel-booking-title"
+        hideCloseButton={cancelMutation.isPending}
+      >
         <DialogHeader>
-          <DialogTitle>Xác nhận hủy đặt chỗ</DialogTitle>
+          <DialogTitle id="cancel-booking-title">Xác nhận hủy đặt chỗ</DialogTitle>
           <DialogDescription>
             Bạn có chắc chắn muốn hủy đơn đặt chỗ này? Thao tác này không thể hoàn tác và các ghế
             sẽ được mở bán lại.
@@ -235,7 +252,9 @@ export function BookingDetailPage() {
           </Button>
           <Button
             variant="destructive"
-            onClick={() => cancelMutation.mutate()}
+            onClick={() =>
+              cancelMutation.mutate({ bookingId: id, guestToken, showtimeId: booking.showtimeId })
+            }
             disabled={cancelMutation.isPending}
           >
             {cancelMutation.isPending ? 'Đang xử lý...' : 'Xác nhận hủy'}

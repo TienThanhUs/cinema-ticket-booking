@@ -171,10 +171,13 @@ export function registerCheckoutOpenApi(registry) {
     }
   );
   register('post', '/api/v1/bookings/lookup', 'lookupBooking', 'Look up a ticket by booking code', {
-    security: [],
-    request: { body: body(bookingLookup) },
-    responses: { 200: success(bookingView) },
-    errors: [404, 413, 422, 429, 503],
+    security: [{ userToken: [] }, { guestSession: [] }, { guestToken: [] }, {}],
+    request: {
+      headers: z.object({ 'x-guest-token': z.string().optional() }),
+      body: body(bookingLookup),
+    },
+    responses: { 200: success(bookingView, 'Ticket details and cancellation for eligible owners') },
+    errors: [401, 404, 413, 422, 429, 503],
   });
   const paymentServer = [{ url: 'http://payment:4001', description: 'Internal payment service' }];
   register(

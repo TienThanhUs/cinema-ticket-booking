@@ -1418,7 +1418,17 @@ paths:
     post:
       operationId: lookupBooking
       summary: Look up a ticket by booking code
-      security: []
+      security:
+        - userToken: []
+        - guestSession: []
+        - guestToken: []
+        - {}
+      parameters:
+        - schema:
+            type: string
+          required: false
+          name: x-guest-token
+          in: header
       requestBody:
         required: true
         content:
@@ -1434,7 +1444,7 @@ paths:
               additionalProperties: false
       responses:
         "200":
-          description: Success
+          description: Ticket details and cancellation for eligible owners
           content:
             application/json:
               schema:
@@ -1464,6 +1474,14 @@ paths:
                           - cancelled
                       maskedEmail:
                         type: string
+                      cancellation:
+                        type: object
+                        properties:
+                          bookingId:
+                            type: string
+                            format: uuid
+                        required:
+                          - bookingId
                     required:
                       - movieTitle
                       - cinemaName
@@ -1472,6 +1490,7 @@ paths:
                       - status
                 required:
                   - data
+        "401": *a1
         "404": *a1
         "413": *a1
         "422": *a1
@@ -2129,11 +2148,13 @@ paths:
     post:
       operationId: cancelBooking
       summary: Cancel a booking within the cancellation cutoff policy and release seats
+      description: Cookie-based guest cancellation requires an allowed Origin.
       tags:
         - Seat Booking
       security:
         - userToken: []
         - guestToken: []
+        - guestSession: []
       parameters:
         - schema:
             type: string
@@ -2145,6 +2166,12 @@ paths:
             type: string
           required: false
           name: x-guest-token
+          in: header
+        - schema:
+            type: string
+            format: uri
+          required: false
+          name: origin
           in: header
       requestBody:
         required: false
@@ -2169,6 +2196,7 @@ paths:
                 required:
                   - data
         "401": *a6
+        "403": *a6
         "404": *a6
         "409": *a6
         "422": *a6

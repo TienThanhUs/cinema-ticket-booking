@@ -201,11 +201,12 @@ export function registerSeatBookingOpenApi(registry) {
     path: '/api/v1/bookings/{id}/cancel',
     operationId: 'cancelBooking',
     summary: 'Cancel a booking within the cancellation cutoff policy and release seats',
+    description: 'Cookie-based guest cancellation requires an allowed Origin.',
     tags: ['Seat Booking'],
-    security: [{ userToken: [] }, { guestToken: [] }],
+    security: [{ userToken: [] }, { guestToken: [] }, { guestSession: [] }],
     request: {
       params: z.object({ id: uuid }),
-      headers: z.object({ 'x-guest-token': z.string().optional() }),
+      headers: z.object({ 'x-guest-token': z.string().optional(), origin: z.url().optional() }),
       body: {
         required: false,
         content: json(z.object({}).openapi({ $ref: '#/components/schemas/CancelBookingInput' })),
@@ -214,6 +215,7 @@ export function registerSeatBookingOpenApi(registry) {
     responses: {
       200: successRef('CancelBookingResult', 'Booking cancelled'),
       401: problem,
+      403: problem,
       404: problem,
       409: problem,
       422: problem,

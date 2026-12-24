@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError } from '@cinema/shared/server/http';
-import { generateOpaqueToken, hashToken } from '../../middlewares/seatBookingAuth.js';
+import { generateOpaqueToken, hashToken, isOwnerMatch } from '../../middlewares/seatBookingAuth.js';
 import {
   countActiveHoldsByOwner,
   expireStaleForSeats,
@@ -25,12 +25,6 @@ function formatShowtimeSummary(row) {
     startsAt: new Date(row.starts_at).toISOString(),
     status: row.status,
   };
-}
-
-function isOwnerMatch(row, { userId, token, tokenHashColumn }) {
-  if (userId && row.user_id === userId) return true;
-  if (!row.user_id && token && row[tokenHashColumn] === hashToken(token)) return true;
-  return false;
 }
 
 export async function getSeatMap(db, showtimeId, config) {

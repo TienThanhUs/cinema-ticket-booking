@@ -58,6 +58,7 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'req.headers["x-guest-token"]',
       'req.headers["x-api-key"]',
       'req.headers["x-webhook-signature"]',
       'res.headers["set-cookie"]',
@@ -121,6 +122,7 @@ export function createApp({
     booking ??
     createSeatBookingCheckoutAdapter(db, {
       paymentTtlSeconds: env.BOOKING_PAYMENT_TTL_SECONDS,
+      bookingCancelCutoffMinutes: env.BOOKING_CANCEL_CUTOFF_MINUTES,
     });
 
   app.set('trust proxy', env.TRUST_PROXY ?? 1);
@@ -246,7 +248,7 @@ export function createApp({
     allowedOrigins,
     demo,
   });
-  mountSeatBooking(app, { db, env, secureCookies, holdRateLimitMax });
+  mountSeatBooking(app, { db, env, secureCookies, holdRateLimitMax, allowedOrigins });
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);

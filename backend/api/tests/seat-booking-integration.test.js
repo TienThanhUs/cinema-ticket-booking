@@ -7,6 +7,7 @@ import { webhookSignature } from '@cinema/shared/server/service-auth';
 import knexConfig from '../knexfile.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { hashToken } from '../src/middlewares/seatBookingAuth.js';
 import { cleanupExpiredRecords, listBookingsByUser } from '../src/modules/seat-booking/repository.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
@@ -566,7 +567,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(badOrigin.status).toBe(403);
     });
 
-    it('synchronizes the guest hold cookie and completes real checkout payment', async () => {
+    it('uses the guest checkout cookie to cancel a paid ticket found by lookup', async () => {
       const checkoutApp = createApp({
         db,
         webhookSecret: env.WEBHOOK_SECRET,
@@ -626,38 +627,62 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
 
       const completedCheckout = await guest.get(`/api/v1/checkouts/${checkoutId}`).expect(200);
       expect(completedCheckout.body.data.status).toBe('succeeded');
-      expect(completedCheckout.body.data.bookingCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+      const { bookingCode } = completedCheckout.body.data;
+      expect(bookingCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+
+      const lookup = await guest
+        .post('/api/v1/bookings/lookup')
+        .send({ code: bookingCode })
+        .expect(200);
+      expect(lookup.body.data.status).toBe('confirmed');
+      const { bookingId } = lookup.body.data.cancellation;
+
+      const withoutSession = await request(checkoutApp)
+        .post('/api/v1/bookings/lookup')
+        .send({ code: bookingCode })
+        .expect(200);
+      expect(withoutSession.body.data).not.toHaveProperty('cancellation');
+      await request(checkoutApp).post(`/api/v1/bookings/${bookingId}/cancel`).expect(401);
+
+      await guest
+        .post(`/api/v1/bookings/${bookingId}/cancel`)
+        .set('origin', 'http://localhost:5173')
+        .expect(200);
+      const after = await guest
+        .post('/api/v1/bookings/lookup')
+        .send({ code: bookingCode })
+        .expect(200);
+      expect(after.body.data.status).toBe('cancelled');
+      expect(after.body.data).not.toHaveProperty('cancellation');
+      const seatMap = await guest.get(`/api/v1/showtimes/${SHOWTIME_ID}/seats`).expect(200);
+      expect(seatMap.body.data.seats.filter(({ id }) => id === a1 || id === a2)).toEqual([
+        expect.objectContaining({ id: a1, status: 'available' }),
+        expect.objectContaining({ id: a2, status: 'available' }),
+      ]);
     });
 
-    it('integrates checkout -> adapter -> booking (success, expired hold, and idempotent confirm)', async () => {
+    it('shows a paid checkout in customer history and updates it after cancellation', async () => {
       const checkoutApp = createApp({
         db,
         webhookSecret: env.WEBHOOK_SECRET,
         secureCookies: false,
         demo: true,
-        identity: (req) => {
-          const id = req.get('x-test-user-id');
-          return id
-            ? { id, role: 'customer', contact: { name: 'Khách Adapter', email: 'adapter@example.com' } }
-            : null;
-        },
-        installAuth: (instance) => {
-          instance.use((req, _res, next) => {
-            const id = req.get('x-test-user-id');
-            if (id) req.user = { id };
-            next();
-          });
-        },
       });
 
       const a1 = seatsByCode.get('A1').id;
       const a2 = seatsByCode.get('A2').id;
       const userId = 'adapter-user-1';
+      const authorization = `Bearer ${await signUserJwt(userId)}`;
+      const before = await request(checkoutApp)
+        .get('/api/v1/bookings/me')
+        .set('authorization', authorization)
+        .expect(200);
+      expect(before.body.data).toEqual([]);
 
       // 1. Hold seats via seat-booking API
       const holdRes = await request(checkoutApp)
         .post('/api/v1/seat-holds')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({ showtimeId: SHOWTIME_ID, seatIds: [a1, a2] });
       expect(holdRes.status).toBe(201);
       const { holdId, totalAmount } = holdRes.body.data;
@@ -665,7 +690,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       // 2. Inspect hold via checkout endpoint
       const inspectRes = await request(checkoutApp)
         .get(`/api/v1/checkout-holds/${holdId}`)
-        .set('x-test-user-id', userId);
+        .set('authorization', authorization);
       expect(inspectRes.status).toBe(200);
       expect(inspectRes.body.data.seats).toEqual(['A1', 'A2']);
       expect(inspectRes.body.data.ticketTotal).toBe(totalAmount);
@@ -674,7 +699,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       const checkoutRes = await request(checkoutApp)
         .post('/api/v1/checkouts')
         .set('origin', 'http://localhost:5173')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({
           holdId,
           items: [],
@@ -688,7 +713,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       const payRes = await request(checkoutApp)
         .post(`/api/v1/checkouts/${checkoutId}/payment`)
         .set('origin', 'http://localhost:5173')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({ outcome: 'succeeded' });
       expect(payRes.status).toBe(202);
 
@@ -740,12 +765,37 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(lookupRes.body.data.status).toBe('confirmed');
       expect(lookupRes.body.data.seats).toEqual(['A1', 'A2']);
 
-      // 8. Expired hold rejected in checkout
+      const [booking] = bookingsForHold;
+      const history = await request(checkoutApp)
+        .get('/api/v1/bookings/me')
+        .set('authorization', authorization)
+        .expect(200);
+      expect(history.body.data).toEqual([
+        expect.objectContaining({ id: booking.id, status: 'paid' }),
+      ]);
+
+      const detailPath = `/api/v1/bookings/${booking.id}`;
+      const otherCustomer = `Bearer ${await signUserJwt('adapter-other-customer')}`;
+      await request(checkoutApp).get(detailPath).set('authorization', otherCustomer).expect(404);
+      await request(checkoutApp).get(detailPath).set('authorization', authorization).expect(200);
+      await request(checkoutApp)
+        .post(`${detailPath}/cancel`)
+        .set('authorization', authorization)
+        .expect(200);
+      const after = await request(checkoutApp)
+        .get('/api/v1/bookings/me')
+        .set('authorization', authorization)
+        .expect(200);
+      expect(after.body.data).toEqual([
+        expect.objectContaining({ id: booking.id, status: 'cancelled' }),
+      ]);
+
+      // Expired hold rejected in checkout
       const b1 = seatsByCode.get('B1').id;
       const b2 = seatsByCode.get('B2').id;
       const hold2 = await request(checkoutApp)
         .post('/api/v1/seat-holds')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({ showtimeId: SHOWTIME_ID, seatIds: [b1, b2] });
       expect(hold2.status).toBe(201);
 
@@ -756,7 +806,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       const expiredCheckout = await request(checkoutApp)
         .post('/api/v1/checkouts')
         .set('origin', 'http://localhost:5173')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({
           holdId: hold2.body.data.holdId,
           items: [],
@@ -869,6 +919,92 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(notExpiredCleanup.expiredHoldIds).not.toContain(holdId);
       const stillPayment = await db('seat_holds').where('id', holdId).first();
       expect(stillPayment.status).toBe('payment');
+    });
+  });
+
+  describe('cancellation from booking lookup', () => {
+    const lookupPath = '/api/v1/bookings/lookup';
+    const allowedOrigin = env.CORS_ORIGINS.split(',')[0].trim();
+
+    function lookupTicket(code, headers = {}) {
+      return request(app).post(lookupPath).set(headers).send({ code }).expect(200);
+    }
+
+    async function seedLookupBooking({ userId = null, guestToken = null } = {}) {
+      const id = randomUUID();
+      const code = id.replaceAll('-', '');
+      const seat = seatsByCode.get('A1');
+      await db('bookings').insert({
+        id,
+        booking_code: code,
+        showtime_id: SHOWTIME_ID,
+        user_id: userId,
+        guest_token_hash: guestToken ? hashToken(guestToken) : null,
+        customer_name: 'Lookup Test',
+        customer_email: 'lookup@example.test',
+        customer_phone: '0901234567',
+        total_amount: seat.price,
+        status: 'paid',
+        expires_at: new Date(Date.now() + 600_000),
+      });
+      await db('booking_seats').insert({
+        booking_id: id,
+        showtime_seat_id: seat.id,
+        seat_code: seat.seat_code,
+        seat_type: seat.seat_type,
+        unit_price: seat.price,
+      });
+      return { id, code, cancelPath: `/api/v1/bookings/${id}/cancel` };
+    }
+
+    it('offers cancellation to the owner and rechecks the cutoff on POST', async () => {
+      const { id, code, cancelPath } = await seedLookupBooking({ userId: HISTORY_USER_ID });
+      const owner = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const other = `Bearer ${await signUserJwt(OTHER_HISTORY_USER_ID)}`;
+      const publicResult = await lookupTicket(code);
+      expect(publicResult.body.data).not.toHaveProperty('cancellation');
+      expect(publicResult.body.data.maskedEmail).toBe('l***@example.test');
+      expect(JSON.stringify(publicResult.body)).not.toContain(id);
+      const otherResult = await lookupTicket(code, { authorization: other });
+      expect(otherResult.body.data).not.toHaveProperty('cancellation');
+      await request(app).post(cancelPath).set('authorization', other).expect(404);
+
+      const eligible = await lookupTicket(code, { authorization: owner });
+      expect(eligible.body.data.cancellation).toEqual({ bookingId: id });
+      await db('showtimes')
+        .where({ id: SHOWTIME_ID })
+        .update({ starts_at: new Date(Date.now() - 60_000) });
+      await request(app).post(cancelPath).set('authorization', owner).expect(409);
+      const tooLate = await lookupTicket(code, { authorization: owner });
+      expect(tooLate.body.data).not.toHaveProperty('cancellation');
+    });
+
+    it('supports guest credentials and checks Origin before using the cookie', async () => {
+      const guestToken = 'g'.repeat(32);
+      const { id, code, cancelPath } = await seedLookupBooking({ guestToken });
+      const cookie = `cinema_guest=${guestToken}`;
+      const missingOwner = await lookupTicket(code, { Cookie: `cinema_guest=${'x'.repeat(32)}` });
+      expect(missingOwner.body.data).not.toHaveProperty('cancellation');
+      const headerResult = await lookupTicket(code, { 'x-guest-token': guestToken });
+      expect(headerResult.body.data.cancellation).toEqual({ bookingId: id });
+      const eligible = await lookupTicket(code, { Cookie: cookie }).expect('Cache-Control', 'no-store');
+      expect(eligible.body.data.cancellation).toEqual({ bookingId: id });
+      expect(JSON.stringify(eligible.body)).not.toContain(guestToken);
+
+      await request(app).post(cancelPath).set('Cookie', cookie).expect(403);
+      await request(app)
+        .post(cancelPath)
+        .set('Cookie', cookie)
+        .set('Origin', 'https://untrusted.example')
+        .expect(403);
+      await request(app).post(cancelPath).expect(401);
+      await request(app).post(cancelPath).set('Cookie', cookie).set('Origin', allowedOrigin).expect(200);
+      const after = await lookupTicket(code, { Cookie: cookie });
+      expect(after.body.data.status).toBe('cancelled');
+      expect(after.body.data).not.toHaveProperty('cancellation');
+      expect(await db('booking_seats').where({ booking_id: id }).first('is_active')).toEqual({
+        is_active: false,
+      });
     });
   });
 
