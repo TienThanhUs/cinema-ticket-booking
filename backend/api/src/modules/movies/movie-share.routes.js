@@ -42,6 +42,10 @@ export function createMovieShareRouter({ moviesRepo }) {
         : '';
       const genreNames = movie.genres.map((genre) => genre.name).join(', ');
       res.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+      res.set(
+        'Content-Security-Policy',
+        "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      );
       return res.status(200).type('html').send(`<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}">

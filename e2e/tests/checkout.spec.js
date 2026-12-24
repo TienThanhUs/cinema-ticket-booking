@@ -15,7 +15,7 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   request,
 }) => {
   await checkout(page);
-  await page.getByLabel('Số lượng Bắp rang bơ').fill('2');
+  await page.getByRole('spinbutton', { name: 'Số lượng Bắp rang bơ' }).fill('2');
   await page.getByLabel('Họ và tên').fill('Khách vãng lai');
   await page.getByLabel('Email').fill('guest@example.test');
   await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
