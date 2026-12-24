@@ -6685,6 +6685,90 @@ paths:
                   - type
                   - title
                   - status
+  /api/v1/assistant/chat:
+    post:
+      operationId: assistantChat
+      tags:
+        - Assistant
+      summary: Hỏi đáp và gợi ý suất chiếu phim bằng AI (Gemini)
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              required:
+                - message
+              additionalProperties: false
+      responses:
+        "200":
+          description: Câu trả lời và danh sách suất chiếu gợi ý từ dữ liệu thật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      reply:
+                        type: string
+                      suggestions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            movieTitle:
+                              type: string
+                            cinemaName:
+                              type: string
+                            screenName:
+                              type: string
+                            format:
+                              type: string
+                              enum:
+                                - 2d
+                                - 3d
+                                - imax
+                            startsAt:
+                              type: string
+                              format: date-time
+                            minPrice:
+                              type:
+                                - integer
+                                - "null"
+                              minimum: 0
+                          required:
+                            - id
+                            - movieTitle
+                            - cinemaName
+                            - screenName
+                            - format
+                            - startsAt
+                            - minPrice
+                      mode:
+                        type: string
+                        enum:
+                          - gemini
+                          - fallback
+                    required:
+                      - reply
+                      - suggestions
+                      - mode
+                required:
+                  - data
+        "422":
+          description: Câu hỏi không hợp lệ
+        "429":
+          description: Vượt giới hạn tốc độ truy vấn trợ lý AI
   /healthz:
     get:
       operationId: getHealthz
