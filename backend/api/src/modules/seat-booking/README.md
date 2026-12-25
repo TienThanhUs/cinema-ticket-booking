@@ -21,9 +21,41 @@ Lõi đặt chỗ cho hệ thống Cinema Ticket Booking: sơ đồ ghế theo s
 | `POST` | `/api/v1/seat-holds` | Giữ ghế (hỗ trợ đổi ghế qua `X-Hold-Token`) |
 | `DELETE` | `/api/v1/seat-holds/:holdId` | Nhả lượt giữ ghế |
 | `POST` | `/api/v1/bookings` | Tạo booking từ lượt giữ hợp lệ |
+| `GET` | `/api/v1/bookings/me` | Lịch sử của khách hàng đang đăng nhập, phân trang theo `page`, `pageSize` |
+| `POST` | `/api/v1/bookings/lookup` | Tra cứu bằng mã đặt chỗ, trả thêm `cancellation.bookingId` nếu chủ vé được phép hủy |
 | `GET` | `/api/v1/bookings/:id` | Xem chi tiết booking (chủ sở hữu) |
 | `POST` | `/api/v1/bookings/:id/cancel` | Hủy booking theo chính sách |
 | `POST` | `/api/v1/internal/bookings/:id/confirm-payment` | Endpoint nội bộ xác nhận thanh toán |
+
+## Kiểm tra lịch sử và hủy vé
+
+Chạy với API và trang khách hàng trong Compose mặc định. Bộ fixture `docker-compose.checkout-test.yml` dùng adapter riêng cho checkout. Các bước dưới đây cần adapter đặt vé thật và thanh toán giả lập.
+
+| Tình huống | Thao tác | Kết quả cần thấy |
+| --- | --- | --- |
+| Khách hàng | Đăng nhập, đặt và thanh toán vé, mở `/profile`, chọn **Xem chi tiết** và xác nhận hủy | Lịch sử chuyển từ **Đã thanh toán** sang **Đã hủy**. Ghế vừa hủy có thể chọn lại. |
+| Khách vãng lai | Đặt và thanh toán, giữ phiên trên trình duyệt, nhập mã ở `/booking-lookup`, xác nhận hủy | Tra cứu lại hiện **Đã hủy**. Ghế vừa hủy được mở bán lại. |
+| Phiên khác | Mở cửa sổ riêng tư mới, nhập cùng mã trước khi chủ vé hủy | Tra cứu được trạng thái và email đã che. Kết quả không có trường `cancellation` và trang không hiện nút hủy. |
+| Quá hạn | Để suất chiếu vượt mốc cho phép hủy sau khi đã tra cứu rồi gửi yêu cầu hủy | API kiểm tra lại tại thời điểm hủy và trả `409`. Vé và ghế giữ nguyên trạng thái. |
+
+`GET /api/v1/bookings/me` lấy tài khoản từ JWT và trả `{ data, meta: { page, pageSize, total } }`. Mặc định mỗi trang có 20 đơn, tối đa 100. Khi không có vé, API trả `200` với `data: []` và `total: 0`.
+
+Để kiểm tra lại trên PostgreSQL, đặt `API_TEST_DATABASE_URL` trỏ đến **database test riêng**. Suite dọn dữ liệu đặt vé trước mỗi ca. Từ thư mục gốc, chạy:
+
+```bash
+npm exec --workspace=@cinema/api -- vitest run tests/seat-booking-integration.test.js
+npm exec --workspace=@cinema/frontend -- vitest run tests/ProfileBookingHistory.test.jsx tests/seat-map.test.jsx tests/checkout.test.jsx
+```
+
+Các ca `cancellation from booking lookup` kiểm tra tài khoản khác, phiên khách và hạn hủy. Ca `GET /api/v1/bookings/me` kiểm tra phân trang và quyền truy cập. Hai ca checkout trong cùng suite kiểm tra trạng thái sau thanh toán và sau hủy.
+
+### Kết quả đối chiếu ngày 25/12/2026
+
+Kiểm tra sau khi [PR lịch sử đặt vé](https://github.com/TienThanhUs/cinema-ticket-booking/pull/10) và [PR hủy vé](https://github.com/TienThanhUs/cinema-ticket-booking/pull/11) đã được merge. Mốc gốc là `7379fc9`, kèm bản sửa seed dùng lại thể loại khoa học viễn tưởng của danh mục.
+
+- **API trên Linux, Node 22 và PostgreSQL 17**: `npm test --workspace=@cinema/api` đạt 148/148 ca, gồm 22 ca tích hợp đặt vé. Coverage đạt 65,63% câu lệnh, 61,45% nhánh, 62,64% hàm và 67,19% dòng.
+- **Frontend**: `npm test --workspace=@cinema/frontend` đạt 64/64 ca. Build và ESLint thành công. Tạo lại OpenAPI cho kết quả trùng với bản trong Git. Redocly báo 6 cảnh báo ở các route khác.
+- **Độ trễ sơ đồ ghế**: Trên Windows với Node 24 và PostgreSQL trong Docker, hai lần chạy có coverage đo 117,9 ms và 108,4 ms. Lần thứ hai có hai worker thoát bất thường. Ca này đạt trên Linux với cùng ngưỡng 100 ms.
 
 ## Bảng dữ liệu (`cinema_api`)
 - `showtimes` *(STUB tối thiểu)*
