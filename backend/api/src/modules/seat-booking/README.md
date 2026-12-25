@@ -49,6 +49,18 @@ npm exec --workspace=@cinema/frontend -- vitest run tests/ProfileBookingHistory.
 
 Các ca `cancellation from booking lookup` kiểm tra tài khoản khác, phiên khách và hạn hủy. Ca `GET /api/v1/bookings/me` kiểm tra phân trang và quyền truy cập. Hai ca checkout trong cùng suite kiểm tra trạng thái sau thanh toán và sau hủy.
 
+### Chạy lại hai luồng trên Chromium
+
+Chỉ dùng stack Compose cục bộ dành riêng cho demo với dữ liệu seed. Test tạo đơn, gửi email tới Mailpit và hủy vé vừa tạo. Chọn suất chiếu mẫu thứ hai còn trong thời hạn hủy, có ghế A3, A4, B1, B2 trống. Đặt `E2E_CUSTOMER_PASSWORD` bằng mật khẩu của tài khoản khách hàng mẫu trong `03_auth_users.js` trước khi chạy. Các biến sau dùng cú pháp PowerShell:
+
+```powershell
+$env:E2E_BASE_URL = 'http://localhost:5173'
+$env:E2E_REAL_BOOKINGS = '1'
+npm run test:e2e --workspace=@cinema/e2e -- booking-cancellation.spec.js --workers=1
+```
+
+Ca khách hàng tìm đúng đơn theo mã vừa thanh toán trong Profile. Ca khách vãng lai mở thêm một phiên trình duyệt độc lập để xác nhận rằng biết mã vé chỉ cho phép tra cứu. Cả hai ca đều mở lại sơ đồ ghế sau khi hủy. Suite tự bỏ qua khi chưa bật `E2E_REAL_BOOKINGS` để tránh chạy nhầm trên stack fixture.
+
 ### Kết quả đối chiếu ngày 25/12/2026
 
 Kiểm tra sau khi [PR lịch sử đặt vé](https://github.com/TienThanhUs/cinema-ticket-booking/pull/10) và [PR hủy vé](https://github.com/TienThanhUs/cinema-ticket-booking/pull/11) đã được merge. Mốc gốc là `7379fc9`, kèm bản sửa seed dùng lại thể loại khoa học viễn tưởng của danh mục.
