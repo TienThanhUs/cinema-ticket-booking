@@ -1,0 +1,176 @@
+import { randomUUID } from 'node:crypto';
+import { seedCatalogIds } from '../../backend/api/seeds/02_catalog.js';
+import { test as authTest } from './auth.js';
+
+const adminPath = '/api/v1/admin';
+const cinemaId = seedCatalogIds.cinemas.dongKhoi;
+const archivedStatus = { rooms: 'inactive', movies: 'archived' };
+
+export function nextShowtimeSlot(now = new Date()) {
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const date = tomorrow.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+  const startsAt = new Date(`${date}T19:00:00+07:00`).toISOString();
+  return { date, startsAt };
+}
+
+export function createDataNamespace({ parallelIndex, retry }) {
+  const prefix = `e2e-${parallelIndex}-${retry}-${randomUUID()}`;
+  let sequence = 0;
+
+  return () => {
+    const code = `${prefix}-${++sequence}`;
+    return { code, name: `Test ${code}`, email: `${code}@example.test` };
+  };
+}
+
+async function teardownSetup(cleanup) {
+  while (cleanup.length) {
+    // Preserve parent resources if cancelling the showtime conflicts with a hold or booking.
+    if (!(await cleanup.at(-1)())) return false;
+    cleanup.pop();
+  }
+  return true;
+}
+
+async function apiRequest(context, method, path, options, acceptedStatus) {
+  let response;
+  try {
+    response = await context.request.fetch(path, { ...options, method, maxRedirects: 0 });
+  } catch {
+    throw new Error(`E2E data request ${method} ${path} could not be completed.`);
+  }
+  if (!response.ok() && response.status() !== acceptedStatus) {
+    throw new Error(`E2E data request ${method} ${path} failed with HTTP ${response.status()}.`);
+  }
+  return response;
+}
+
+async function responseData(response) {
+  try {
+    const { data } = await response.json();
+    if (data && typeof data === 'object') return data;
+  } catch {
+    // Keep the response body out of test logs, including on auth endpoints.
+  }
+  throw new Error('E2E data request returned an invalid JSON payload.');
+}
+
+export const test = authTest.extend({
+  testData: async ({ loginAs, baseURL }, use, testInfo) => {
+    const unique = createDataNamespace(testInfo);
+    let adminRequest;
+    const pendingSetups = [];
+    const cleanupBySetup = [];
+
+    async function connectAdmin() {
+      const { context } = await loginAs('admin');
+      const refresh = await apiRequest(context, 'POST', '/api/v1/auth/refresh', {
+        headers: { origin: new URL(baseURL).origin },
+      });
+      const { accessToken } = await responseData(refresh);
+      if (typeof accessToken !== 'string' || !accessToken.trim()) {
+        throw new Error('E2E data setup could not refresh the admin session.');
+      }
+      const headers = { authorization: `Bearer ${accessToken}` };
+      return (method, path, data, acceptedStatus) =>
+        apiRequest(context, method, path, { headers, data }, acceptedStatus);
+    }
+
+    async function create(resource, data, cleanup) {
+      const request = await (adminRequest ??= connectAdmin());
+      const path = `${adminPath}/${resource}`;
+      const created = await responseData(await request('POST', path, data));
+      if (typeof created.id !== 'string' || !created.id) {
+        throw new Error(`E2E data setup did not receive an ID for ${resource}.`);
+      }
+      cleanup.push(async () => {
+        const resourcePath = `${path}/${created.id}`;
+        const expectedStatus = archivedStatus[resource];
+        const response = await request(
+          'DELETE',
+          resourcePath,
+          undefined,
+          expectedStatus ? 404 : 409
+        );
+        if (response.status() !== 404) return response.ok();
+
+        const current = await responseData(await request('GET', resourcePath));
+        if (current.id !== created.id || current.status !== expectedStatus) {
+          throw new Error(`E2E cleanup could not verify the archived state of ${resourcePath}.`);
+        }
+        return true;
+      });
+      return created;
+    }
+
+    async function provisionShowtime(cleanup) {
+      const identity = unique();
+      const { date, startsAt } = nextShowtimeSlot();
+      const movie = await create(
+        'movies',
+        {
+          title: identity.name,
+          slug: identity.code,
+          durationMinutes: 90,
+          language: 'Tiếng Việt',
+          status: 'published',
+        },
+        cleanup
+      );
+      const room = await create(
+        'rooms',
+        {
+          cinemaId,
+          name: identity.name,
+          screenType: 'imax',
+          seats: [1, 2].map((colNumber) => ({
+            colNumber,
+            rowLabel: 'A',
+            seatCode: `A${colNumber}`,
+            seatType: 'standard',
+          })),
+        },
+        cleanup
+      );
+      const showtime = await create(
+        'showtimes',
+        {
+          cinemaId,
+          movieId: movie.id,
+          roomId: room.id,
+          startsAt,
+          format: 'imax',
+          status: 'on_sale',
+        },
+        cleanup
+      );
+      return { ...identity, date, movie, room, showtime, teardown: () => teardownSetup(cleanup) };
+    }
+
+    const cleanupErrors = [];
+    try {
+      await use({
+        unique,
+        createShowtime() {
+          const cleanup = [];
+          cleanupBySetup.push(cleanup);
+          const setup = provisionShowtime(cleanup);
+          pendingSetups.push(setup);
+          return setup;
+        },
+      });
+    } finally {
+      await Promise.allSettled(pendingSetups);
+      for (const cleanup of cleanupBySetup) {
+        try {
+          await teardownSetup(cleanup);
+        } catch (error) {
+          cleanupErrors.push(error);
+        }
+      }
+    }
+    if (cleanupErrors.length && testInfo.status === 'passed') {
+      throw new AggregateError(cleanupErrors, 'E2E data cleanup failed.');
+    }
+  },
+});
