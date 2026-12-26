@@ -5,7 +5,6 @@ const AEON_GENRE_IDS = {
   family: '22222222-2222-4222-8222-222222222311',
   action: '22222222-2222-4222-8222-222222222312',
   horror: '22222222-2222-4222-8222-222222222313',
-  scifi: '22222222-2222-4222-8222-222222222314',
   psychology: '22222222-2222-4222-8222-222222222315',
 };
 
@@ -64,7 +63,7 @@ const AEON_MOVIES = [
     language: 'Tiếng Anh (Phụ đề Việt)',
     synopsis:
       'Avengers: Doomsday theo chân những người hùng được yêu mến đến từ ba vũ trụ khác nhau, khi họ bị cuốn vào một hành trình va chạm sinh tử và phải đối mặt với một mối đe dọa mang tính sống còn chưa từng có trong lịch sử.',
-    genreIds: [AEON_GENRE_IDS.action, AEON_GENRE_IDS.scifi],
+    genreIds: [AEON_GENRE_IDS.action, seedCatalogIds.genres.scifi],
   },
   {
     id: '22222222-2222-4222-8222-222222222215',
@@ -78,7 +77,7 @@ const AEON_MOVIES = [
     language: 'Tiếng Anh (Phụ đề Việt)',
     synopsis:
       'Dune: Hành Tinh Cát - Phần Ba lấy bối cảnh gần hai thập kỷ sau khi Paul Atreides nắm quyền kiểm soát Đế chế. Bị ám ảnh bởi viễn cảnh Đế chế sụp đổ, Paul bị cuốn vào một âm mưu hủy diệt và phải đối diện với cái giá thực sự của quyền lực.',
-    genreIds: [AEON_GENRE_IDS.scifi, AEON_GENRE_IDS.action],
+    genreIds: [seedCatalogIds.genres.scifi, AEON_GENRE_IDS.action],
   },
   {
     id: '22222222-2222-4222-8222-222222222216',
@@ -169,7 +168,7 @@ export async function seed(knex) {
       { id: AEON_GENRE_IDS.family, name: 'Gia đình / Thiếu nhi', slug: 'gia-dinh-thieu-nhi' },
       { id: AEON_GENRE_IDS.action, name: 'Hành động / Phiêu lưu', slug: 'hanh-dong-phieu-luu' },
       { id: AEON_GENRE_IDS.horror, name: 'Kinh dị / Giật gân', slug: 'kinh-di-giat-gan' },
-      { id: AEON_GENRE_IDS.scifi, name: 'Khoa học viễn tưởng', slug: 'khoa-hoc-vien-tuong' },
+      { id: seedCatalogIds.genres.scifi, name: 'Khoa học viễn tưởng', slug: 'khoa-hoc-vien-tuong' },
       { id: AEON_GENRE_IDS.psychology, name: 'Tâm lý / Đời sống', slug: 'tam-ly-doi-song' },
     ])
     .onConflict('id')
