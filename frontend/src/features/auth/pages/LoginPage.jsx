@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { loginSchema } from '@cinema/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClasses } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthActions } from '@/features/auth/useAuth';
@@ -123,7 +123,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-neutral-500 hover:text-foreground focus-visible:outline-none"
+              className="absolute top-1/2 right-1.5 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center text-neutral-500 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {showPassword ? (
                 <Eye className="h-4 w-4" aria-hidden="true" />
@@ -154,10 +154,11 @@ export default function LoginPage() {
 
         <div className="space-y-3 pt-8 text-center">
           <p className="text-sm text-foreground">Chưa có tài khoản?</p>
-          <Link to="/register" className="block">
-            <Button variant="outline" size="lg" className="h-12 w-full">
-              Đăng ký
-            </Button>
+          <Link
+            to="/register"
+            className={buttonClasses({ variant: 'outline', size: 'lg', className: 'h-12 w-full' })}
+          >
+            Đăng ký
           </Link>
         </div>
       </form>
