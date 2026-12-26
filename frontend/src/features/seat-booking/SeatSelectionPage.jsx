@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import { createBookingInput, formatDateTime } from '@cinema/shared';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClasses } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Dialog,
@@ -24,12 +24,7 @@ import { SeatMap } from './SeatMap.jsx';
 import { SeatSummary } from './SeatSummary.jsx';
 import { SEAT_BOOKING_THEME } from './theme.js';
 import { createBooking, createSeatHold, fetchSeatMap, releaseSeatHold } from './api.js';
-import {
-  clearActiveHold,
-  getActiveHold,
-  setActiveHold,
-  setGuestToken,
-} from './tokenStore.js';
+import { clearActiveHold, getActiveHold, setActiveHold, setGuestToken } from './tokenStore.js';
 
 const bookingContactSchema = createBookingInput.omit({ holdId: true });
 
@@ -116,9 +111,7 @@ export function SeatSelectionPage() {
     onError: (err) => {
       setStatusMessage(null);
       if (err.status === 409) {
-        setErrorMessage(
-          'Ghế bạn chọn vừa có người khác giữ hoặc đặt. Sơ đồ ghế đã được làm mới.'
-        );
+        setErrorMessage('Ghế bạn chọn vừa có người khác giữ hoặc đặt. Sơ đồ ghế đã được làm mới.');
         queryClient.invalidateQueries({ queryKey: ['seat-map', showtimeId] });
       } else {
         setErrorMessage(err.message || 'Không thể giữ ghế. Vui lòng thử lại.');
@@ -198,15 +191,14 @@ export function SeatSelectionPage() {
     queryClient.invalidateQueries({ queryKey: ['seat-map', showtimeId] });
   }, [queryClient, showtimeId]);
 
-  const displayedTotal = selectedSeats.length > 0 ? selectedTotal : hold?.totalAmount ?? 0;
+  const displayedTotal = selectedSeats.length > 0 ? selectedTotal : (hold?.totalAmount ?? 0);
 
   const hasUnsavedChanges = useMemo(() => {
     if (!hold) return false;
     const heldIds = (hold.seats ?? []).map((s) => s.id).sort();
     const currentIds = [...selectedIds].sort();
     return (
-      heldIds.length !== currentIds.length ||
-      heldIds.some((id, idx) => id !== currentIds[idx])
+      heldIds.length !== currentIds.length || heldIds.some((id, idx) => id !== currentIds[idx])
     );
   }, [hold, selectedIds]);
 
@@ -216,11 +208,9 @@ export function SeatSelectionPage() {
         <h1 className="text-2xl font-black uppercase tracking-tight text-foreground sm:text-3xl">
           Chọn ghế xem phim
         </h1>
-        <Link to="/">
-          <Button variant="outline" size="sm">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Quay lại</span>
-          </Button>
+        <Link to="/" className={buttonClasses({ variant: 'outline', size: 'sm' })}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Quay lại</span>
         </Link>
       </div>
 
@@ -359,7 +349,11 @@ export function SeatSelectionPage() {
                         {...register('customerName')}
                       />
                       {errors.customerName && (
-                        <p id="customerName-error" role="alert" className="text-xs text-destructive">
+                        <p
+                          id="customerName-error"
+                          role="alert"
+                          className="text-xs text-destructive"
+                        >
                           {errors.customerName.message}
                         </p>
                       )}
@@ -374,7 +368,11 @@ export function SeatSelectionPage() {
                         {...register('customerEmail')}
                       />
                       {errors.customerEmail && (
-                        <p id="customerEmail-error" role="alert" className="text-xs text-destructive">
+                        <p
+                          id="customerEmail-error"
+                          role="alert"
+                          className="text-xs text-destructive"
+                        >
                           {errors.customerEmail.message}
                         </p>
                       )}
@@ -389,16 +387,16 @@ export function SeatSelectionPage() {
                         {...register('customerPhone')}
                       />
                       {errors.customerPhone && (
-                        <p id="customerPhone-error" role="alert" className="text-xs text-destructive">
+                        <p
+                          id="customerPhone-error"
+                          role="alert"
+                          className="text-xs text-destructive"
+                        >
                           {errors.customerPhone.message}
                         </p>
                       )}
                     </div>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      disabled={bookingMutation.isPending}
-                    >
+                    <Button type="submit" variant="outline" disabled={bookingMutation.isPending}>
                       {bookingMutation.isPending ? 'Đang tạo đơn...' : 'Xác nhận đặt chỗ'}
                     </Button>
                   </form>
@@ -413,8 +411,8 @@ export function SeatSelectionPage() {
         <DialogHeader>
           <DialogTitle>Xác nhận nhả ghế</DialogTitle>
           <DialogDescription>
-            Bạn có chắc chắn muốn nhả toàn bộ các ghế đang giữ? Các ghế này sẽ được mở lại cho
-            khách khác.
+            Bạn có chắc chắn muốn nhả toàn bộ các ghế đang giữ? Các ghế này sẽ được mở lại cho khách
+            khác.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

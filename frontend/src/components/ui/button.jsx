@@ -20,6 +20,15 @@ const SIZE_CLASSES = {
   icon: 'h-11 w-11 p-0',
 };
 
+export function buttonClasses({ variant = 'default', size = 'default', className } = {}) {
+  return cn(
+    'inline-flex items-center justify-center gap-2 rounded-none font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+    VARIANT_CLASSES[variant] || VARIANT_CLASSES.default,
+    SIZE_CLASSES[size] || SIZE_CLASSES.default,
+    className
+  );
+}
+
 export const Button = forwardRef(function Button(
   { className, variant = 'default', size = 'default', type = 'button', ...props },
   ref
@@ -28,12 +37,7 @@ export const Button = forwardRef(function Button(
     <button
       ref={ref}
       type={type}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-none font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        VARIANT_CLASSES[variant] || VARIANT_CLASSES.default,
-        SIZE_CLASSES[size] || SIZE_CLASSES.default,
-        className
-      )}
+      className={buttonClasses({ variant, size, className })}
       {...props}
     />
   );
