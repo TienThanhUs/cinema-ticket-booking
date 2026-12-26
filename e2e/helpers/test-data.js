@@ -3,7 +3,6 @@ import { seedCatalogIds } from '../../backend/api/seeds/02_catalog.js';
 import { test as authTest } from './auth.js';
 
 const adminPath = '/api/v1/admin';
-const cinemaId = seedCatalogIds.cinemas.dongKhoi;
 const archivedStatus = { rooms: 'inactive', movies: 'archived' };
 
 export function nextShowtimeSlot(now = new Date()) {
@@ -103,9 +102,18 @@ export const test = authTest.extend({
       return created;
     }
 
-    async function provisionShowtime(cleanup) {
+    async function provisionShowtime(
+      cleanup,
+      {
+        cinemaId = seedCatalogIds.cinemas.dongKhoi,
+        format = 'imax',
+        startsAt = nextShowtimeSlot().startsAt,
+      }
+    ) {
       const identity = unique();
-      const { date, startsAt } = nextShowtimeSlot();
+      const start = new Date(startsAt);
+      const startsAtIso = start.toISOString();
+      const date = start.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
       const movie = await create(
         'movies',
         {
@@ -122,7 +130,7 @@ export const test = authTest.extend({
         {
           cinemaId,
           name: identity.name,
-          screenType: 'imax',
+          screenType: format === 'imax' ? 'imax' : 'standard',
           seats: [1, 2].map((colNumber) => ({
             colNumber,
             rowLabel: 'A',
@@ -138,8 +146,8 @@ export const test = authTest.extend({
           cinemaId,
           movieId: movie.id,
           roomId: room.id,
-          startsAt,
-          format: 'imax',
+          startsAt: startsAtIso,
+          format,
           status: 'on_sale',
         },
         cleanup
@@ -151,10 +159,10 @@ export const test = authTest.extend({
     try {
       await use({
         unique,
-        createShowtime() {
+        createShowtime(options = {}) {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
-          const setup = provisionShowtime(cleanup);
+          const setup = provisionShowtime(cleanup, options);
           pendingSetups.push(setup);
           return setup;
         },
