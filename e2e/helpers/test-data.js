@@ -3,7 +3,7 @@ import { seedCatalogIds } from '../../backend/api/seeds/02_catalog.js';
 import { test as authTest } from './auth.js';
 
 const adminPath = '/api/v1/admin';
-const archivedStatus = { rooms: 'inactive', movies: 'archived' };
+const archivedStatus = { cinemas: 'inactive', rooms: 'inactive', movies: 'archived' };
 
 export function nextShowtimeSlot(now = new Date()) {
   const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
@@ -59,7 +59,8 @@ export const test = authTest.extend({
     const unique = createDataNamespace(testInfo);
     let adminRequest;
     const pendingSetups = [];
-    const cleanupBySetup = [];
+    const adminSetupCleanup = [];
+    const cleanupBySetup = [adminSetupCleanup];
 
     async function connectAdmin() {
       const { context } = await loginAs('admin');
@@ -75,15 +76,13 @@ export const test = authTest.extend({
         apiRequest(context, method, path, { headers, data }, acceptedStatus);
     }
 
-    async function create(resource, data, cleanup) {
-      const request = await (adminRequest ??= connectAdmin());
-      const path = `${adminPath}/${resource}`;
-      const created = await responseData(await request('POST', path, data));
-      if (typeof created.id !== 'string' || !created.id) {
+    function registerCleanup(resource, id, cleanup, verifyArchived = false) {
+      if (typeof id !== 'string' || !id) {
         throw new Error(`E2E data setup did not receive an ID for ${resource}.`);
       }
       cleanup.push(async () => {
-        const resourcePath = `${path}/${created.id}`;
+        const request = await (adminRequest ??= connectAdmin());
+        const resourcePath = `${adminPath}/${resource}/${id}`;
         const expectedStatus = archivedStatus[resource];
         const response = await request(
           'DELETE',
@@ -91,14 +90,20 @@ export const test = authTest.extend({
           undefined,
           expectedStatus ? 404 : 409
         );
-        if (response.status() !== 404) return response.ok();
+        if (!verifyArchived && response.status() !== 404) return response.ok();
 
         const current = await responseData(await request('GET', resourcePath));
-        if (current.id !== created.id || current.status !== expectedStatus) {
+        if (current.id !== id || current.status !== expectedStatus) {
           throw new Error(`E2E cleanup could not verify the archived state of ${resourcePath}.`);
         }
         return true;
       });
+    }
+
+    async function create(resource, data, cleanup) {
+      const request = await (adminRequest ??= connectAdmin());
+      const created = await responseData(await request('POST', `${adminPath}/${resource}`, data));
+      registerCleanup(resource, created.id, cleanup);
       return created;
     }
 
@@ -159,6 +164,12 @@ export const test = authTest.extend({
     try {
       await use({
         unique,
+        trackAdminSetup(resource, id) {
+          if (resource !== 'cinemas' && resource !== 'rooms') {
+            throw new Error(`Unsupported E2E admin setup resource: ${resource}.`);
+          }
+          registerCleanup(resource, id, adminSetupCleanup, true);
+        },
         createShowtime(options = {}) {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
