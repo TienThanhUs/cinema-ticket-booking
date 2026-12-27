@@ -31,7 +31,7 @@ async function teardownSetup(cleanup) {
   return true;
 }
 
-async function apiRequest(context, method, path, options, acceptedStatus) {
+export async function apiRequest(context, method, path, options, acceptedStatus) {
   let response;
   try {
     response = await context.request.fetch(path, { ...options, method, maxRedirects: 0 });
@@ -44,7 +44,7 @@ async function apiRequest(context, method, path, options, acceptedStatus) {
   return response;
 }
 
-async function responseData(response) {
+export async function responseData(response) {
   try {
     const { data } = await response.json();
     if (data && typeof data === 'object') return data;
@@ -138,6 +138,7 @@ export const test = authTest.extend({
         cinemaId = seedCatalogIds.cinemas.dongKhoi,
         format = 'imax',
         startsAt = nextShowtimeSlot().startsAt,
+        namespaceSuffix = '',
       }
     ) {
       const identity = unique();
@@ -148,7 +149,7 @@ export const test = authTest.extend({
         'movies',
         {
           title: identity.name,
-          slug: identity.code,
+          slug: identity.code + namespaceSuffix,
           durationMinutes: 90,
           language: 'Tiếng Việt',
           status: 'published',
@@ -279,6 +280,66 @@ export const test = authTest.extend({
       return { cinema, movie, room, manager, credentials, unitPrice };
     }
 
+    function trackRegisteredCustomer(email) {
+      cleanupBySetup.push([
+        async () => {
+          const request = await (adminRequest ??= connectAdmin());
+          const query = new URLSearchParams({ q: email, role: 'customer' });
+          const users = await responseData(await request('GET', `/api/v1/users?${query}`));
+          // Registration can persist before the browser receives its response.
+          const user = users.find((entry) => entry.email === email && entry.role === 'customer');
+          if (!user) return true;
+          const path = `/api/v1/users/${user.id}`;
+          await request('PATCH', path, { isActive: false });
+          const current = await responseData(await request('GET', path));
+          if (current.id !== user.id || current.email !== email || current.isActive !== false) {
+            throw new Error('E2E cleanup could not verify customer deactivation.');
+          }
+          return true;
+        },
+      ]);
+    }
+
+    async function provisionHistoryShowtime(cleanup) {
+      const identity = unique();
+      const cinema = await create(
+        'cinemas',
+        {
+          name: identity.name,
+          slug: `${identity.code}-task11`,
+          address: '1 Nguyễn Huệ',
+          city: 'Hồ Chí Minh',
+        },
+        cleanup,
+        true
+      );
+      const unitPrice = 137000;
+      await create(
+        'pricing',
+        {
+          cinemaId: cinema.id,
+          format: 'imax',
+          seatType: 'standard',
+          unitPrice,
+        },
+        cleanup
+      );
+      const fixture = await provisionShowtime(cleanup, {
+        cinemaId: cinema.id,
+        namespaceSuffix: '-task11',
+      });
+      return {
+        ...fixture,
+        unitPrice,
+        beforeTeardown(action) {
+          cleanup.push(async () => {
+            await action();
+            return true;
+          });
+        },
+      };
+    }
+
     const cleanupErrors = [];
     try {
       await use({
@@ -287,26 +348,30 @@ export const test = authTest.extend({
           const request = await (adminRequest ??= connectAdmin());
           return responseData(await request('GET', `/api/v1/users/${id}`));
         },
-        trackRegisteredCustomer(email) {
-          cleanupBySetup.push([
-            async () => {
-              const request = await (adminRequest ??= connectAdmin());
-              const query = new URLSearchParams({ q: email, role: 'customer' });
-              const users = await responseData(await request('GET', `/api/v1/users?${query}`));
-              // Registration can persist before the browser receives its response.
-              const user = users.find(
-                (entry) => entry.email === email && entry.role === 'customer'
-              );
-              if (!user) return true;
-              const path = `/api/v1/users/${user.id}`;
-              await request('PATCH', path, { isActive: false });
-              const current = await responseData(await request('GET', path));
-              if (current.id !== user.id || current.email !== email || current.isActive !== false) {
-                throw new Error('E2E cleanup could not verify customer deactivation.');
-              }
-              return true;
-            },
-          ]);
+        trackRegisteredCustomer,
+        async createHistoryCustomer() {
+          const identity = unique();
+          const credentials = {
+            email: `${identity.code}-task11@example.test`,
+            password: `Aa9-${randomUUID()}`,
+          };
+          trackRegisteredCustomer(credentials.email);
+          const request = await (adminRequest ??= connectAdmin());
+          const user = await responseData(
+            await request('POST', '/api/v1/users', {
+              ...credentials,
+              fullName: identity.name,
+              role: 'customer',
+            })
+          );
+          return { user, credentials };
+        },
+        createHistoryShowtime() {
+          const cleanup = [];
+          cleanupBySetup.push(cleanup);
+          const setup = provisionHistoryShowtime(cleanup);
+          pendingSetups.push(setup);
+          return setup;
         },
         createSchedulingFixtures() {
           const cleanup = [];
