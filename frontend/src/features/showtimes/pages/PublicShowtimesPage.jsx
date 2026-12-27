@@ -82,7 +82,7 @@ export default function PublicShowtimesPage() {
       >
         Lịch chiếu theo rạp
       </h1>
-      <div className="border border-border bg-muted p-4 sm:p-5">
+      <div className="border-2 border-foreground bg-muted/40 p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0 space-y-2">
             <Label htmlFor="showtimes-cinema">Cụm rạp</Label>
@@ -138,11 +138,11 @@ export default function PublicShowtimesPage() {
             </Select>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
-          <p id="showtimes-time-note" className="text-sm text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <p id="showtimes-time-note" className="text-xs text-muted-foreground sm:text-sm">
             Giờ Việt Nam (UTC+7), tính từ giờ bắt đầu đến trước giờ kết thúc khung giờ.
           </p>
-          <Button variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
+          <Button variant="outline" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>
             Xóa bộ lọc
           </Button>
         </div>

@@ -17,24 +17,24 @@ function BookingHistoryItem({ booking }) {
   const statusInfo = BOOKING_STATUS_META[status];
 
   return (
-    <li className="grid gap-4 px-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
+    <li className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <div className="grid min-w-0 gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-bold wrap-anywhere">{showtime.movieTitle}</h3>
           <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
         </div>
-        <p className="text-sm text-muted-foreground wrap-anywhere">
+        <p className="text-xs text-muted-foreground wrap-anywhere">
           {showtime.cinemaName} · {showtime.screenName}
         </p>
-        <p className="text-sm text-muted-foreground">{formatDateTime(showtime.startsAt)}</p>
-        <p className="text-sm break-all text-muted-foreground">Mã đặt vé {bookingCode}</p>
+        <p className="text-xs text-muted-foreground">{formatDateTime(showtime.startsAt)}</p>
+        <p className="font-mono text-xs text-muted-foreground break-all">{bookingCode}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 sm:flex-col sm:items-end">
-        <p className="font-semibold tabular-nums">{formatCurrency(totalAmount)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-col sm:items-end">
+        <p className="font-bold tabular-nums">{formatCurrency(totalAmount)}</p>
         <Link
           to={`/bookings/${id}`}
           aria-label={`Xem chi tiết vé ${bookingCode}`}
-          className="inline-flex min-h-11 items-center px-2 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 items-center border border-foreground px-3 text-xs font-bold text-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Xem chi tiết
         </Link>

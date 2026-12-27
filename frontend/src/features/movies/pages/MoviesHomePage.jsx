@@ -66,6 +66,7 @@ export default function MoviesHomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [selectedGenre, setSelectedGenre] = useState('');
   const [page, setPage] = useState(1);
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -74,6 +75,12 @@ export default function MoviesHomePage() {
     const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timeout);
   }, [search]);
+
+  const genresQuery = useQuery({
+    queryKey: ['public-genres'],
+    queryFn: ({ signal }) => apiFetch('/api/v1/genres?pageSize=20', { signal }),
+    staleTime: 5 * 60_000,
+  });
 
   const params = useMemo(() => {
     const query = new URLSearchParams({
@@ -84,13 +91,16 @@ export default function MoviesHomePage() {
       nowShowing: 'true',
     });
     if (debouncedSearch) query.set('q', debouncedSearch);
+    if (selectedGenre) query.set('genreId', selectedGenre);
     return query.toString();
-  }, [page, debouncedSearch]);
+  }, [page, debouncedSearch, selectedGenre]);
 
   const moviesQuery = useQuery({
-    queryKey: ['public-movies', 'now-showing', page, debouncedSearch],
+    queryKey: ['public-movies', 'now-showing', page, debouncedSearch, selectedGenre],
     queryFn: ({ signal }) => apiFetch(`/api/v1/movies?${params}`, { signal }),
   });
+
+  const genres = genresQuery.data?.data ?? [];
 
   const movies = moviesQuery.data?.data ?? [];
   const meta = moviesQuery.data?.meta ?? { page, pageSize: PAGE_SIZE, total: 0, totalPages: 1 };
@@ -198,9 +208,57 @@ export default function MoviesHomePage() {
                 </button>
               )}
             </div>
-            <Button type="submit" variant="invert" className="min-h-12 px-5">
+            <Button
+              type="submit"
+              className="min-h-12 bg-[#E11D48] px-6 font-bold text-white hover:bg-[#BE123C]"
+            >
               Tìm phim
             </Button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {genres.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedGenre('');
+                    setPage(1);
+                  }}
+                  className={`min-h-9 border px-3 text-xs font-bold transition-colors ${
+                    !selectedGenre
+                      ? 'border-white bg-white text-black'
+                      : 'border-white/30 bg-transparent text-neutral-300 hover:border-white hover:text-white'
+                  }`}
+                >
+                  Tất cả
+                </button>
+                {genres.map((genre) => (
+                  <button
+                    key={genre.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGenre((curr) => (curr === genre.id ? '' : genre.id));
+                      setPage(1);
+                    }}
+                    className={`min-h-9 border px-3 text-xs font-bold transition-colors ${
+                      selectedGenre === genre.id
+                        ? 'border-[#E11D48] bg-[#E11D48] text-white'
+                        : 'border-white/30 bg-transparent text-neutral-300 hover:border-white hover:text-white'
+                    }`}
+                  >
+                    {genre.name}
+                  </button>
+                ))}
+              </>
+            )}
+            <Link
+              to="/showtimes"
+              className="ml-auto inline-flex min-h-9 items-center gap-1 border border-white/40 px-3 text-xs font-bold text-white hover:bg-white hover:text-black"
+            >
+              Xem lịch chiếu đầy đủ
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
 
           {searchFocused && Boolean(debouncedSearch) && (

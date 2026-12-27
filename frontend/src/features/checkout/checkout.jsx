@@ -76,6 +76,7 @@ function Menu({ items }) {
 
 function CheckoutForm({ holdId, hold, buyer, menu, reload }) {
   const [page, setPage] = useState(1);
+  const [useAccountEmail, setUseAccountEmail] = useState(Boolean(buyer?.email));
   const pageSize = 10;
   const quantities = useContext(CartState);
   const items = priceSelection(quantities, menu);
@@ -85,12 +86,23 @@ function CheckoutForm({ holdId, hold, buyer, menu, reload }) {
   const {
     register,
     handleSubmit,
+    setValue,
     setError,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(contact),
     defaultValues: buyer ?? { name: '', email: '' },
   });
+
+  function selectRecipientMode(useOwn) {
+    setUseAccountEmail(useOwn);
+    if (useOwn && buyer) {
+      setValue('name', buyer.name ?? '', { shouldValidate: true });
+      setValue('email', buyer.email ?? '', { shouldValidate: true });
+    } else if (!useOwn) {
+      setValue('email', '', { shouldValidate: false });
+    }
+  }
   const submit = useMutation({
     mutationFn: (values) =>
       apiFetch('/api/v1/checkouts', {
@@ -139,47 +151,106 @@ function CheckoutForm({ holdId, hold, buyer, menu, reload }) {
             </div>
           )}
         </Card>
-        <Card aria-labelledby="contact-title" className="grid gap-3">
-          <h2 id="contact-title" className="text-lg font-semibold">
-            Thông tin nhận vé
-          </h2>
+        <Card aria-labelledby="contact-title" className="grid gap-4">
+          <div className="space-y-1">
+            <h2 id="contact-title" className="text-lg font-bold uppercase tracking-tight">
+              Thông tin nhận vé & mã QR
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Mã QR và thông tin vé điện tử sẽ được gửi tới địa chỉ email bên dưới.
+            </p>
+          </div>
+          {buyer?.email && (
+            <div
+              role="radiogroup"
+              aria-label="Chọn email nhận vé"
+              className="grid gap-2 sm:grid-cols-2"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={useAccountEmail}
+                onClick={() => selectRecipientMode(true)}
+                className={`min-h-11 border px-3 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  useAccountEmail
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-background text-foreground hover:border-foreground'
+                }`}
+              >
+                <span className="block font-bold">Dùng email tài khoản hiện tại</span>
+                <span className="block truncate opacity-80">{buyer.email}</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!useAccountEmail}
+                onClick={() => selectRecipientMode(false)}
+                className={`min-h-11 border px-3 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  !useAccountEmail
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-background text-foreground hover:border-foreground'
+                }`}
+              >
+                <span className="block font-bold">Nhập email người nhận khác</span>
+                <span className="block opacity-80">Tự nhập họ tên & email</span>
+              </button>
+            </div>
+          )}
           <Field
             label="Họ và tên"
             id="checkout-name"
-            inputProps={{ ...register('name'), autoComplete: 'name' }}
+            inputProps={{
+              ...register('name'),
+              autoComplete: 'name',
+              readOnly: Boolean(buyer?.email && useAccountEmail),
+            }}
             error={errors.name?.message}
           />
           <Field
-            label="Email"
+            label="Email nhận vé"
             id="checkout-email"
             type="email"
-            inputProps={{ ...register('email'), autoComplete: 'email' }}
+            inputProps={{
+              ...register('email'),
+              autoComplete: 'email',
+              readOnly: Boolean(buyer?.email && useAccountEmail),
+            }}
             error={errors.email?.message}
           />
         </Card>
       </div>
-      <Card aria-labelledby="order-title" className="grid h-fit gap-3">
-        <h2 id="order-title" className="text-lg font-semibold">
+      <Card aria-labelledby="order-title" className="grid h-fit gap-3 border-2 border-foreground">
+        <h2 id="order-title" className="text-lg font-bold uppercase tracking-tight">
           Tóm tắt đặt chỗ
         </h2>
-        <p>
-          {hold.movieTitle} · {hold.cinemaName}
-        </p>
-        <p>
-          {formatDateTime(hold.startsAt)} · Ghế {hold.seats.join(', ')}
-        </p>
-        <p>Hạn giữ ghế {formatDateTime(hold.expiresAt)}</p>
-        <p>Tiền vé {formatCurrency(hold.ticketTotal)}</p>
-        <p>Bắp nước {formatCurrency(total - hold.ticketTotal)}</p>
-        <p className="border-t border-border pt-3 font-bold tabular-nums" aria-live="polite">
-          Tổng tiền {formatCurrency(total)}
-        </p>
+        <div className="space-y-1 border-b border-border pb-3 text-sm">
+          <p className="font-bold text-foreground">{hold.movieTitle}</p>
+          <p className="text-muted-foreground">{hold.cinemaName}</p>
+          <p className="text-muted-foreground">
+            {formatDateTime(hold.startsAt)} · Ghế <strong className="text-foreground">{hold.seats.join(', ')}</strong>
+          </p>
+        </div>
+        <div className="grid gap-1.5 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Tiền vé</span>
+            <span className="tabular-nums">{formatCurrency(hold.ticketTotal)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Bắp nước</span>
+            <span className="tabular-nums">{formatCurrency(total - hold.ticketTotal)}</span>
+          </div>
+          <div className="flex justify-between border-t border-border pt-2 text-base font-bold tabular-nums" aria-live="polite">
+            <span>Tổng tiền</span>
+            <span>{formatCurrency(total)}</span>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">Giữ ghế đến {formatDateTime(hold.expiresAt)}</p>
         {errors.root?.server && (
           <p role="alert" className="text-sm text-destructive">
             {errors.root.server.message}
           </p>
         )}
-        <Button type="submit" disabled={submit.isPending}>
+        <Button type="submit" disabled={submit.isPending} className="bg-[#E11D48] text-white hover:bg-[#BE123C]">
           {submit.isPending ? 'Đang kiểm tra…' : 'Tiếp tục thanh toán'}
         </Button>
       </Card>
