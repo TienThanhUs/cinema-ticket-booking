@@ -263,7 +263,7 @@ export function SeatMap({ seats, selectedIds, onToggleSeat, disabled = false }) 
                         type="button"
                         role="gridcell"
                         aria-label={ariaLabel}
-                        aria-pressed={isSelected}
+                        aria-selected={isSelected}
                         disabled={disabled || isUnavailable}
                         onClick={() => onToggleSeat(item.toggleSeat)}
                         onKeyDown={(e) => handleKeyDown(e, rowIndex, colIndex)}

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClasses } from '@/components/ui/button';
 import { useAuthActions, useAuthState } from '@/features/auth/useAuth';
 import { cn } from '@/lib/utils';
 
@@ -70,6 +70,12 @@ export default function CustomerLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-black focus:outline-none focus:ring-2 focus:ring-black"
+      >
+        Chuyển đến nội dung chính
+      </a>
       {/* AEON Beta-inspired #0D0D0D 80px editorial header with center-anchored brand */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0D0D0D] text-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 md:h-20 lg:px-8">
@@ -113,11 +119,12 @@ export default function CustomerLayout() {
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
                 {canAccessAdmin && (
-                  <Link to={adminHome}>
-                    <Button variant="outlineLight" size="sm">
-                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                      Quản trị
-                    </Button>
+                  <Link
+                    to={adminHome}
+                    className={buttonClasses({ variant: 'outlineLight', size: 'sm' })}
+                  >
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    Quản trị
                   </Link>
                 )}
                 <Link
@@ -139,19 +146,18 @@ export default function CustomerLayout() {
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <Link to="/login">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-neutral-200 hover:bg-white/10 hover:text-white"
-                  >
-                    Đăng nhập
-                  </Button>
+                <Link
+                  to="/login"
+                  className={buttonClasses({
+                    variant: 'ghost',
+                    size: 'sm',
+                    className: 'text-neutral-200 hover:bg-white/10 hover:text-white',
+                  })}
+                >
+                  Đăng nhập
                 </Link>
-                <Link to="/register">
-                  <Button variant="invert" size="sm">
-                    Đăng ký
-                  </Button>
+                <Link to="/register" className={buttonClasses({ variant: 'invert', size: 'sm' })}>
+                  Đăng ký
                 </Link>
               </div>
             )}
@@ -189,21 +195,28 @@ export default function CustomerLayout() {
                   </Badge>
                 </div>
                 {canAccessAdmin && (
-                  <Link to={adminHome} onClick={() => setMobileMenuOpen(false)} className="block">
-                    <Button variant="outlineLight" className="w-full justify-start">
-                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                      Khu vực quản trị
-                    </Button>
+                  <Link
+                    to={adminHome}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={buttonClasses({
+                      variant: 'outlineLight',
+                      className: 'w-full justify-start',
+                    })}
+                  >
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    Khu vực quản trị
                   </Link>
                 )}
-                <Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="block">
-                  <Button
-                    variant="ghost"
-                    className="w-full justify-start text-white hover:bg-white/10"
-                  >
-                    <User className="h-4 w-4" aria-hidden="true" />
-                    Hồ sơ cá nhân
-                  </Button>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={buttonClasses({
+                    variant: 'ghost',
+                    className: 'w-full justify-start text-white hover:bg-white/10',
+                  })}
+                >
+                  <User className="h-4 w-4" aria-hidden="true" />
+                  Hồ sơ cá nhân
                 </Link>
                 <Button
                   variant="ghost"
@@ -216,15 +229,19 @@ export default function CustomerLayout() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
-                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="outlineLight" className="w-full">
-                    Đăng nhập
-                  </Button>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={buttonClasses({ variant: 'outlineLight', className: 'w-full' })}
+                >
+                  Đăng nhập
                 </Link>
-                <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="invert" className="w-full">
-                    Đăng ký
-                  </Button>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={buttonClasses({ variant: 'invert', className: 'w-full' })}
+                >
+                  Đăng ký
                 </Link>
               </div>
             )}
@@ -233,7 +250,10 @@ export default function CustomerLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-24 sm:px-6 md:pb-12 lg:px-8">
+      <main
+        id="main-content"
+        className="mx-auto min-h-[85vh] w-full max-w-7xl flex-1 px-4 py-8 pb-24 sm:px-6 md:pb-12 lg:px-8"
+      >
         <Outlet />
       </main>
 
@@ -267,27 +287,27 @@ export default function CustomerLayout() {
           aria-label="Điều hướng nhanh di động"
           className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-white md:hidden"
         >
-        <NavLink to="/" end className={mobileBottomClass}>
-          <Home className="h-4 w-4" aria-hidden="true" />
-          <span>Trang chủ</span>
-        </NavLink>
-        <NavLink to="/showtimes" className={mobileBottomClass}>
-          <CalendarClock className="h-4 w-4" aria-hidden="true" />
-          <span>Lịch chiếu</span>
-        </NavLink>
-        <NavLink to="/booking-lookup" className={mobileBottomClass}>
-          <Ticket className="h-4 w-4" aria-hidden="true" />
-          <span>Tra cứu vé</span>
-        </NavLink>
-        <NavLink to={isAuthenticated ? '/profile' : '/login'} className={mobileBottomClass}>
-          {isAuthenticated ? (
-            <User className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Film className="h-4 w-4" aria-hidden="true" />
-          )}
-          <span>{isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}</span>
-        </NavLink>
-      </nav>
+          <NavLink to="/" end className={mobileBottomClass}>
+            <Home className="h-4 w-4" aria-hidden="true" />
+            <span>Trang chủ</span>
+          </NavLink>
+          <NavLink to="/showtimes" className={mobileBottomClass}>
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+            <span>Lịch chiếu</span>
+          </NavLink>
+          <NavLink to="/booking-lookup" className={mobileBottomClass}>
+            <Ticket className="h-4 w-4" aria-hidden="true" />
+            <span>Tra cứu vé</span>
+          </NavLink>
+          <NavLink to={isAuthenticated ? '/profile' : '/login'} className={mobileBottomClass}>
+            {isAuthenticated ? (
+              <User className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Film className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}</span>
+          </NavLink>
+        </nav>
       )}
 
       {!hideMobileBottomNav && (

@@ -23,7 +23,6 @@ function MovieCard({ movie }) {
     <Link
       to={`/movies/${movie.id}`}
       className="group block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
-      aria-label={`Xem chi tiết phim ${movie.title}`}
     >
       <article className="h-full">
         <div className="relative aspect-[2/3] overflow-hidden bg-muted">

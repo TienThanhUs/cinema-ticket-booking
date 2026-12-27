@@ -85,7 +85,7 @@ export default function AssistantWidget() {
         <Button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Mở Trợ lý Cinema AI"
+          aria-label="Mở Trợ lý AI"
           className="h-12 gap-2 border-2 border-white bg-[#E11D48] px-5 text-white shadow-[4px_4px_0_0_#0D0D0D] transition-transform hover:-translate-y-0.5 hover:bg-[#BE123C]"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -119,7 +119,8 @@ export default function AssistantWidget() {
             {history.length === 0 && !chatMutation.isPending && (
               <div className="space-y-3">
                 <p className="text-muted-foreground">
-                  Hỏi mình về phim đang chiếu, rạp, định dạng (2D/3D/IMAX) hoặc khung giờ bạn muốn xem.
+                  Hỏi mình về phim đang chiếu, rạp, định dạng (2D/3D/IMAX) hoặc khung giờ bạn muốn
+                  xem.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {QUICK_PROMPTS.map((prompt) => (
@@ -137,7 +138,10 @@ export default function AssistantWidget() {
             )}
 
             {history.map((item) => (
-              <div key={item.id} className="space-y-2.5 border-b border-border pb-3 last:border-b-0">
+              <div
+                key={item.id}
+                className="space-y-2.5 border-b border-border pb-3 last:border-b-0"
+              >
                 <div className="ml-6 border border-foreground bg-foreground px-3 py-2 text-xs text-background">
                   {item.question}
                 </div>
@@ -220,7 +224,11 @@ export default function AssistantWidget() {
               </Button>
             </div>
             {errors.message && (
-              <p id="assistant-message-error" role="alert" className="mt-1.5 text-xs text-destructive">
+              <p
+                id="assistant-message-error"
+                role="alert"
+                className="mt-1.5 text-xs text-destructive"
+              >
                 {errors.message.message}
               </p>
             )}

@@ -136,7 +136,7 @@ describe('SeatMap & SeatSelectionPage', () => {
     const a2 = screen.getByRole('gridcell', { name: /Ghế A2, Ghế thường, .*Đang giữ/ });
     const e1 = screen.getByRole('gridcell', { name: /Ghế E1, Ghế VIP, .*Đã đặt/ });
 
-    expect(a1).toHaveAttribute('aria-pressed', 'true');
+    expect(a1).toHaveAttribute('aria-selected', 'true');
     expect(a2).toBeDisabled();
     expect(e1).toBeDisabled();
 
@@ -186,7 +186,7 @@ describe('SeatMap & SeatSelectionPage', () => {
     expect(screen.queryByText(/Thời gian giữ ghế:/)).not.toBeInTheDocument();
 
     fireEvent.click(hPair);
-    expect(hPair).toHaveAttribute('aria-pressed', 'true');
+    expect(hPair).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByText(/Thời gian giữ ghế:/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0]);
@@ -195,7 +195,7 @@ describe('SeatMap & SeatSelectionPage', () => {
 
     // Deselect couple pair -> shows unsaved changes notice while hold is active
     fireEvent.click(hPair);
-    expect(hPair).toHaveAttribute('aria-pressed', 'false');
+    expect(hPair).toHaveAttribute('aria-selected', 'false');
     expect(screen.getAllByText(/Lựa chọn ghế đã thay đổi/).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -275,10 +275,7 @@ describe('SeatMap & SeatSelectionPage', () => {
         return Response.json(sampleSeatMapResponse, { status: 200 });
       }
       if (url.endsWith('/api/v1/seat-holds') && init?.method === 'POST') {
-        return Response.json(
-          { title: 'Ghế A1 hiện không khả dụng', status: 409 },
-          { status: 409 }
-        );
+        return Response.json({ title: 'Ghế A1 hiện không khả dụng', status: 409 }, { status: 409 });
       }
       return Response.json({ title: 'Not Found' }, { status: 404 });
     });
@@ -295,7 +292,9 @@ describe('SeatMap & SeatSelectionPage', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0]);
 
     expect(
-      await screen.findByText('Ghế bạn chọn vừa có người khác giữ hoặc đặt. Sơ đồ ghế đã được làm mới.')
+      await screen.findByText(
+        'Ghế bạn chọn vừa có người khác giữ hoặc đặt. Sơ đồ ghế đã được làm mới.'
+      )
     ).toBeVisible();
     await waitFor(() => expect(mapFetchCount).toBeGreaterThanOrEqual(2));
   });
@@ -308,7 +307,12 @@ describe('SeatMap & SeatSelectionPage', () => {
       .mockResolvedValueOnce(Response.json({ data: sampleBooking }))
       .mockResolvedValueOnce(
         Response.json({
-          data: { id: BOOKING_ID, bookingCode: sampleBooking.bookingCode, status: 'cancelled', cancelledAt },
+          data: {
+            id: BOOKING_ID,
+            bookingCode: sampleBooking.bookingCode,
+            status: 'cancelled',
+            cancelledAt,
+          },
         })
       );
     vi.stubGlobal('fetch', fetchMock);
@@ -329,9 +333,7 @@ describe('SeatMap & SeatSelectionPage', () => {
     fireEvent.click(cancelButton);
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
-    expect(
-      await screen.findByText('Đã hủy đơn đặt chỗ và nhả ghế thành công.')
-    ).toBeVisible();
+    expect(await screen.findByText('Đã hủy đơn đặt chỗ và nhả ghế thành công.')).toBeVisible();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Hủy đặt chỗ' })).toBeDisabled();
     });

@@ -48,7 +48,7 @@ describe('AssistantWidget', () => {
 
     renderWidget();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mở Trợ lý Cinema AI' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở Trợ lý AI' }));
     expect(screen.getByRole('dialog', { name: 'Trợ lý gợi ý suất chiếu AI' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }));
