@@ -185,10 +185,115 @@ export const test = authTest.extend({
       return { ...identity, date, movie, room, showtime, teardown: () => teardownSetup(cleanup) };
     }
 
+    async function provisionSchedulingFixtures(cleanup) {
+      const identity = unique();
+      const slug = `${identity.code}-task09`;
+      const cinema = await create(
+        'cinemas',
+        { name: identity.name, slug, address: '1 Nguyễn Huệ', city: 'Hồ Chí Minh' },
+        cleanup,
+        true
+      );
+      const movie = await create(
+        'movies',
+        {
+          title: identity.name,
+          slug,
+          durationMinutes: 90,
+          language: 'Tiếng Việt',
+          status: 'published',
+        },
+        cleanup,
+        true
+      );
+      const room = await create(
+        'rooms',
+        {
+          cinemaId: cinema.id,
+          name: identity.name,
+          screenType: 'imax',
+          seats: [
+            { seatCode: 'A1', rowLabel: 'A', colNumber: 1, seatType: 'standard' },
+            { seatCode: 'A2', rowLabel: 'A', colNumber: 2, seatType: 'standard' },
+          ],
+        },
+        cleanup,
+        true
+      );
+      const unitPrice = 135000;
+      await create(
+        'pricing',
+        {
+          cinemaId: cinema.id,
+          format: 'imax',
+          seatType: 'standard',
+          unitPrice,
+        },
+        cleanup
+      );
+
+      const request = await (adminRequest ??= connectAdmin());
+      const credentials = { email: `${slug}@example.test`, password: `Aa9-${randomUUID()}` };
+      const usersPath = '/api/v1/users';
+      const manager = await responseData(
+        await request('POST', usersPath, {
+          ...credentials,
+          fullName: identity.name,
+          role: 'manager',
+          cinemaId: cinema.id,
+        })
+      );
+      cleanup.push(async () => {
+        const path = `${usersPath}/${manager.id}`;
+        await request('PATCH', path, { isActive: false });
+        const user = await responseData(await request('GET', path));
+        if (user.id !== manager.id || user.email !== credentials.email || user.isActive !== false) {
+          throw new Error('E2E cleanup could not verify fixture manager deactivation.');
+        }
+        return true;
+      });
+      cleanup.push(async () => {
+        // Discover the UI-created showtime by its unique dependencies even if its response was lost.
+        const scope = { cinemaId: cinema.id, movieId: movie.id, roomId: room.id };
+        const query = new URLSearchParams(scope);
+        const showtimes = await responseData(
+          await request('GET', `${adminPath}/showtimes?${query}`)
+        );
+        for (const showtime of showtimes) {
+          if (
+            showtime.cinemaId !== cinema.id ||
+            showtime.movieId !== movie.id ||
+            showtime.roomId !== room.id
+          ) {
+            throw new Error('E2E cleanup received a showtime outside the fixture scope.');
+          }
+          const path = `${adminPath}/showtimes/${showtime.id}`;
+          await request('DELETE', path);
+          const current = await responseData(await request('GET', path));
+          if (current.id !== showtime.id || current.status !== 'cancelled') {
+            throw new Error('E2E cleanup could not verify fixture showtime cancellation.');
+          }
+        }
+        return true;
+      });
+      return { cinema, movie, room, manager, credentials, unitPrice };
+    }
+
     const cleanupErrors = [];
     try {
       await use({
         unique,
+        createSchedulingFixtures() {
+          const cleanup = [];
+          cleanupBySetup.push(cleanup);
+          const setup = provisionSchedulingFixtures(cleanup);
+          pendingSetups.push(setup);
+          return setup;
+        },
+        async getAdminShowtime(id) {
+          const request = await (adminRequest ??= connectAdmin());
+          return responseData(await request('GET', `${adminPath}/showtimes/${id}`));
+        },
         async getPricingRules(scope) {
           const request = await (adminRequest ??= connectAdmin());
           const query = new URLSearchParams(scope);
