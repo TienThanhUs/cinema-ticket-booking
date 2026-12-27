@@ -11,7 +11,6 @@ import {
 
 const CustomerLayout = lazy(() => import('@/layouts/CustomerLayout'));
 const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
-const PlaceholderPage = lazy(() => import('@/PlaceholderPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
@@ -108,15 +107,6 @@ const router = createBrowserRouter([
       {
         path: 'movies/:id',
         element: withSuspense(<MovieDetailPage />),
-      },
-      {
-        path: 'booking/:showtimeId',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Chọn ghế & Đặt vé"
-            description="Sơ đồ ghế trực quan, giữ ghế và chọn bắp nước (Phần 3 & 4)."
-          />
-        ),
       },
       {
         path: 'tickets/lookup',

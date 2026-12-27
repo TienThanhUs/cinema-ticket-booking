@@ -168,6 +168,7 @@ export async function seed(knex) {
       { id: AEON_GENRE_IDS.family, name: 'Gia đình / Thiếu nhi', slug: 'gia-dinh-thieu-nhi' },
       { id: AEON_GENRE_IDS.action, name: 'Hành động / Phiêu lưu', slug: 'hanh-dong-phieu-luu' },
       { id: AEON_GENRE_IDS.horror, name: 'Kinh dị / Giật gân', slug: 'kinh-di-giat-gan' },
+      { id: seedCatalogIds.genres.scifi, name: 'Khoa học viễn tưởng', slug: 'khoa-hoc-vien-tuong' },
       { id: AEON_GENRE_IDS.psychology, name: 'Tâm lý / Đời sống', slug: 'tam-ly-doi-song' },
     ])
     .onConflict('id')
