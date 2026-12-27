@@ -189,6 +189,76 @@ export const test = authTest.extend({
     try {
       await use({
         unique,
+        async getPricingRules(scope) {
+          const request = await (adminRequest ??= connectAdmin());
+          const query = new URLSearchParams(scope);
+          return responseData(await request('GET', `${adminPath}/pricing?${query}`));
+        },
+        async createPricingCinema({ format, seatType }) {
+          const cleanup = [];
+          cleanupBySetup.push(cleanup);
+          const identity = unique();
+          const cinema = await create(
+            'cinemas',
+            {
+              name: identity.name,
+              slug: `${identity.code}-task08`,
+              address: '1 Nguyễn Huệ',
+              city: 'Hồ Chí Minh',
+            },
+            cleanup,
+            true
+          );
+          cleanup.push(async () => {
+            const request = await (adminRequest ??= connectAdmin());
+            const query = new URLSearchParams({ cinemaId: cinema.id, format, seatType });
+            const path = `${adminPath}/pricing?${query}`;
+            const rules = await responseData(await request('GET', path));
+            for (const rule of rules) {
+              if (
+                rule.cinemaId === cinema.id &&
+                rule.format === format &&
+                rule.seatType === seatType
+              ) {
+                await request('DELETE', `${adminPath}/pricing/${rule.id}`);
+              }
+            }
+            if ((await responseData(await request('GET', path))).length) {
+              throw new Error('E2E cleanup could not verify pricing rule deletion.');
+            }
+            return true;
+          });
+          return cinema;
+        },
+        async getAdminConcession(id) {
+          const request = await (adminRequest ??= connectAdmin());
+          return responseData(await request('GET', `${adminPath}/concessions/${id}`));
+        },
+        trackAdminConcession(name) {
+          cleanupBySetup.push([
+            async () => {
+              const request = await (adminRequest ??= connectAdmin());
+              const base = `${adminPath}/concessions`;
+              let page = 1;
+              let total;
+              do {
+                const response = await request('GET', `${base}?page=${page}&pageSize=100`);
+                const { data, meta } = await response.json();
+                total = meta.total;
+                for (const item of data) {
+                  if (item.name !== name || !item.active) continue;
+                  const path = `${base}/${item.id}`;
+                  await request('DELETE', path);
+                  const stored = await responseData(await request('GET', path));
+                  if (stored.id !== item.id || stored.name !== name || stored.active !== false) {
+                    throw new Error('E2E cleanup could not verify concession deactivation.');
+                  }
+                }
+              } while (page++ * 100 < total);
+              return true;
+            },
+          ]);
+        },
         async getAdminMovie(id) {
           const request = await (adminRequest ??= connectAdmin());
           return responseData(await request('GET', `${adminPath}/movies/${id}`));
