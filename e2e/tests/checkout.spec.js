@@ -10,6 +10,26 @@ async function checkout(page, login = 'guest') {
   await expect(page.getByRole('heading', { name: 'Đặt vé', exact: true })).toBeVisible();
 }
 
+async function ticketEmail(request, code) {
+  const mailpit = process.env.MAILPIT_URL ?? 'http://localhost:8025';
+  let messageId;
+  await expect
+    .poll(
+      async () => {
+        const messages = await request.get(mailpit + '/api/v1/messages');
+        const matches = (await messages.json()).messages.filter((message) =>
+          message.Subject.includes(code)
+        );
+        messageId = matches[0]?.ID;
+        return matches.length;
+      },
+      { timeout: 12_000 }
+    )
+    .toBe(1);
+  const message = await request.get(mailpit + '/api/v1/message/' + messageId);
+  return message.json();
+}
+
 test('guest pays, refreshes the result, looks up the ticket, and receives one email', async ({
   page,
   request,
@@ -17,7 +37,9 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   await checkout(page);
   await page.getByRole('spinbutton', { name: 'Số lượng Bắp rang bơ' }).fill('2');
   await page.getByLabel('Họ và tên').fill('Khách vãng lai');
-  await page.getByLabel('Email').fill('guest@example.test');
+  await page
+    .getByRole('textbox', { name: 'Email nhận vé', exact: true })
+    .fill('guest@example.test');
   await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
   await page.getByRole('button', { name: 'Thanh toán giả lập' }).click();
   await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible();
@@ -36,26 +58,8 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   expect(JSON.stringify(lookupPayload)).not.toContain('Khách vãng lai');
   await expect(page.getByRole('heading', { name: 'Vé đã xác nhận' })).toBeVisible();
   await expect(page.getByText('g***@example.test')).toBeVisible();
-  let messageId;
-  await expect
-    .poll(
-      async () => {
-        const messages = await request.get(
-          (process.env.MAILPIT_URL ?? 'http://localhost:8025') + '/api/v1/messages'
-        );
-        const matches = (await messages.json()).messages.filter((message) =>
-          message.Subject.includes(code)
-        );
-        messageId = matches[0]?.ID;
-        return matches.length;
-      },
-      { timeout: 12_000 }
-    )
-    .toBe(1);
-  const message = await request.get(
-    (process.env.MAILPIT_URL ?? 'http://localhost:8025') + '/api/v1/message/' + messageId
-  );
-  const email = await message.json();
+  const email = await ticketEmail(request, code);
+  expect(email.To.map(({ Address }) => Address)).toEqual(['guest@example.test']);
   expect(email.Text).toContain(code);
   const qrChecksum = createHash('sha256')
     .update(await QRCode.toBuffer(code))
@@ -71,12 +75,20 @@ test('guest pays, refreshes the result, looks up the ticket, and receives one em
   );
 });
 
-test('signed-in customer has prefilled contact and completes checkout', async ({ page }) => {
+test('signed-in customer has prefilled contact and completes checkout', async ({
+  page,
+  request,
+}) => {
   await checkout(page, 'customer');
-  await expect(page.getByLabel('Email')).toHaveValue('customer@example.test');
+  const recipient = page.getByRole('textbox', { name: 'Email nhận vé', exact: true });
+  await expect(recipient).toHaveValue('customer@example.test');
+  await expect(recipient).not.toBeEditable();
   await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
   await page.getByRole('button', { name: 'Thanh toán giả lập' }).click();
   await expect(page.getByRole('heading', { name: 'Thanh toán thành công' })).toBeVisible();
+  const code = await page.getByTestId('booking-code-result').textContent();
+  const email = await ticketEmail(request, code);
+  expect(email.To.map(({ Address }) => Address)).toEqual(['customer@example.test']);
 });
 
 test('failed simulation displays the failure and a route back to seat selection', async ({
@@ -84,7 +96,9 @@ test('failed simulation displays the failure and a route back to seat selection'
 }) => {
   await checkout(page);
   await page.getByLabel('Họ và tên').fill('Khách dùng để kiểm thử');
-  await page.getByLabel('Email').fill('failure@example.test');
+  await page
+    .getByRole('textbox', { name: 'Email nhận vé', exact: true })
+    .fill('failure@example.test');
   await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
   await page.getByRole('button', { name: 'Giả lập thất bại' }).click();
   await expect(page.getByRole('heading', { name: 'Thanh toán thất bại' })).toBeVisible();
@@ -144,13 +158,15 @@ test('the browser demo starts checkout and switches from a sample account to gue
   await page.screenshot({ path: screenshot, fullPage: true });
   await info.attach('checkout-demo', { path: screenshot, contentType: 'image/png' });
   await page.getByRole('button', { name: 'Đặt vé với tài khoản mẫu' }).click();
-  await expect(page.getByLabel('Email')).toHaveValue('customer@example.test');
+  const recipient = page.getByRole('textbox', { name: 'Email nhận vé', exact: true });
+  await expect(recipient).toHaveValue('customer@example.test');
   await page.getByLabel('Họ và tên').focus();
   await expect(page.getByLabel('Họ và tên')).toBeFocused();
 
   await page.goto('/demo/checkout');
   await page.getByRole('button', { name: 'Đặt vé không cần tài khoản' }).click();
-  await expect(page.getByLabel('Email')).toHaveValue('');
+  await expect(recipient).toHaveValue('');
+  await expect(recipient).toBeEditable();
   await expect(page.getByRole('heading', { name: 'Tóm tắt đặt chỗ' })).toBeVisible();
 });
 

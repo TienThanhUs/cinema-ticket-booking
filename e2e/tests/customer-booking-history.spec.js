@@ -130,7 +130,7 @@ test('customer logs in and can open only their own paid ticket from booking hist
   const row = history.getByRole('listitem');
   await expect(row).toHaveCount(1);
   for (const text of [
-    `Mã đặt vé ${booking.bookingCode}`,
+    booking.bookingCode,
     booking.showtime.movieTitle,
     `${booking.showtime.cinemaName} · ${booking.showtime.screenName}`,
     formatDateTime(booking.showtime.startsAt),
