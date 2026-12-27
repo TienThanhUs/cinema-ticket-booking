@@ -8,6 +8,7 @@ services:
       INTEGRATION_MODULE: ./tests/fixtures/integration.js
       ENABLE_CHECKOUT_TEST_FIXTURES: 'true'
       RATE_LIMIT_MAX: 1000
+      AUTH_RATE_LIMIT_MAX: 100
   notification:
     environment:
       INTEGRATION_MODULE: ./tests/fixtures/integration.js
