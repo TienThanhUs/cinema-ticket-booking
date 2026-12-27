@@ -100,11 +100,36 @@ export const test = authTest.extend({
       });
     }
 
-    async function create(resource, data, cleanup) {
+    async function create(resource, data, cleanup, verifyArchived = false) {
       const request = await (adminRequest ??= connectAdmin());
       const created = await responseData(await request('POST', `${adminPath}/${resource}`, data));
-      registerCleanup(resource, created.id, cleanup);
+      registerCleanup(resource, created.id, cleanup, verifyArchived);
       return created;
+    }
+
+    async function provisionRoomForLayout(cleanup) {
+      const cinema = unique();
+      const { id: cinemaId } = await create(
+        'cinemas',
+        {
+          name: cinema.name,
+          slug: cinema.code,
+          address: '1 Nguyễn Huệ',
+          city: 'Hồ Chí Minh',
+        },
+        cleanup,
+        true
+      );
+      return create(
+        'rooms',
+        {
+          cinemaId,
+          name: unique().name,
+          seats: [{ seatCode: 'A1', rowLabel: 'A', colNumber: 1, seatType: 'standard' }],
+        },
+        cleanup,
+        true
+      );
     }
 
     async function provisionShowtime(
@@ -170,6 +195,13 @@ export const test = authTest.extend({
           }
           registerCleanup(resource, id, adminSetupCleanup, true);
         },
+        createRoomForLayout() {
+          const cleanup = [];
+          cleanupBySetup.push(cleanup);
+          const setup = provisionRoomForLayout(cleanup);
+          pendingSetups.push(setup);
+          return setup;
+        },
         createShowtime(options = {}) {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
@@ -188,7 +220,7 @@ export const test = authTest.extend({
         }
       }
     }
-    if (cleanupErrors.length && testInfo.status === 'passed') {
+    if (cleanupErrors.length) {
       throw new AggregateError(cleanupErrors, 'E2E data cleanup failed.');
     }
   },
