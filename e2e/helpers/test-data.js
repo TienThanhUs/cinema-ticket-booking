@@ -283,6 +283,31 @@ export const test = authTest.extend({
     try {
       await use({
         unique,
+        async getAdminUser(id) {
+          const request = await (adminRequest ??= connectAdmin());
+          return responseData(await request('GET', `/api/v1/users/${id}`));
+        },
+        trackRegisteredCustomer(email) {
+          cleanupBySetup.push([
+            async () => {
+              const request = await (adminRequest ??= connectAdmin());
+              const query = new URLSearchParams({ q: email, role: 'customer' });
+              const users = await responseData(await request('GET', `/api/v1/users?${query}`));
+              // Registration can persist before the browser receives its response.
+              const user = users.find(
+                (entry) => entry.email === email && entry.role === 'customer'
+              );
+              if (!user) return true;
+              const path = `/api/v1/users/${user.id}`;
+              await request('PATCH', path, { isActive: false });
+              const current = await responseData(await request('GET', path));
+              if (current.id !== user.id || current.email !== email || current.isActive !== false) {
+                throw new Error('E2E cleanup could not verify customer deactivation.');
+              }
+              return true;
+            },
+          ]);
+        },
         createSchedulingFixtures() {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
