@@ -189,6 +189,29 @@ export const test = authTest.extend({
     try {
       await use({
         unique,
+        async getAdminMovie(id) {
+          const request = await (adminRequest ??= connectAdmin());
+          return responseData(await request('GET', `${adminPath}/movies/${id}`));
+        },
+        trackAdminMovie({ title, slug }) {
+          cleanupBySetup.push([
+            async () => {
+              // Match the namespaced identity even if the UI submit response was lost.
+              const request = await (adminRequest ??= connectAdmin());
+              const query = new URLSearchParams({ q: title });
+              const movies = await responseData(
+                await request('GET', `${adminPath}/movies?${query}`)
+              );
+              const cleanup = [];
+              for (const movie of movies) {
+                if (movie.title === title && movie.slug === slug) {
+                  registerCleanup('movies', movie.id, cleanup, true);
+                }
+              }
+              return teardownSetup(cleanup);
+            },
+          ]);
+        },
         trackAdminSetup(resource, id) {
           if (resource !== 'cinemas' && resource !== 'rooms') {
             throw new Error(`Unsupported E2E admin setup resource: ${resource}.`);
