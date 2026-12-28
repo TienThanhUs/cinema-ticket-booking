@@ -16,7 +16,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['backend/**/*.js', 'shared/**/*.js', 'e2e/**/*.js'],
+    files: ['backend/**/*.js', 'shared/**/*.js', 'e2e/**/*.js', 'api/**/*.js', 'deploy/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

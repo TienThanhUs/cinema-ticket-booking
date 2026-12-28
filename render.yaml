@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: cinema-ticket-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node deploy/render-start.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-ticket-db
+          property: connectionString
+      - key: SERVICE_SEED
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: SEED_CATALOG
+        value: 'true'
+databases:
+  - name: cinema-ticket-db
+    plan: free

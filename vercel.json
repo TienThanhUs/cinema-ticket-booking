@@ -1,0 +1,9 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build --workspace=@cinema/frontend",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    { "source": "/share/movies/:slug", "destination": "/api/v1/share/movies/:slug" },
+    { "source": "/((?!api/|share/|assets/).*)", "destination": "/index.html" }
+  ]
+}

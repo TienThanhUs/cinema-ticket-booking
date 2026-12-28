@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { movieSlugParamSchema } from '@cinema/shared';
 import { validate } from '../../middlewares/validate.js';
+import { env } from '../../config/env.js';
 
 function escapeHtml(value = '') {
   return String(value).replace(
@@ -34,7 +35,7 @@ export function createMovieShareRouter({ moviesRepo }) {
           );
       const title = `${movie.title} | Cinema VN`;
       const description = movieDescription(movie);
-      const shareUrl = `${req.protocol}://${req.get('host')}/share/movies/${encodeURIComponent(movie.slug)}`;
+      const shareUrl = `${new URL(env.FRONTEND_URL).origin}/share/movies/${encodeURIComponent(movie.slug)}`;
       const posterUrl =
         movie.posterUrl && /^https?:\/\//i.test(movie.posterUrl) ? movie.posterUrl : null;
       const image = posterUrl
