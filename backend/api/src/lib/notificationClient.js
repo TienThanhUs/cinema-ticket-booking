@@ -19,6 +19,7 @@ export function createNotificationClient({
     try {
       const res = await sendRequest(path, {
         scope: 'auth:email',
+        timeoutMs: 20000,
         requestId,
         body: payload,
       });

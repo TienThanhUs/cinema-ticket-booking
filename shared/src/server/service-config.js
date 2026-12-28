@@ -15,7 +15,7 @@ export function serviceGuard({ key, publicKey, issuer = 'api', audience, scope }
 }
 
 export function serviceClient({ url, key, privateKey, audience }) {
-  return async (path, { scope, requestId, body } = {}) => {
+  return async (path, { scope, requestId, body, timeoutMs = 3000 } = {}) => {
     if (!url || !key || !privateKey) throw new HttpError(503, 'Dịch vụ chưa được cấu hình');
     const token = await signServiceToken(privateKey, { issuer: 'api', audience, scope });
     return fetch(new URL(path, url), {
@@ -28,7 +28,7 @@ export function serviceClient({ url, key, privateKey, audience }) {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   };
 }

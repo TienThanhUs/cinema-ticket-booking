@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import { createMailTransport } from './mail-transport.js';
 import QRCode from 'qrcode';
 import { isDeepStrictEqual } from 'node:util';
 import { formatDateTime } from '@cinema/shared';
@@ -43,23 +43,14 @@ export function createTicketDelivery(
     smtpSecure = false,
     smtpUser,
     smtpPassword,
+    resendApiKey,
     maxAttempts = 5,
     transport,
   } = {}
 ) {
   const mail =
     transport ??
-    nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpSecure,
-      ...(smtpUser && smtpPassword && { auth: { user: smtpUser, pass: smtpPassword } }),
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-    });
+    createMailTransport({ smtpHost, smtpPort, smtpSecure, smtpUser, smtpPassword, resendApiKey });
 
   async function acceptTicket(event) {
     const inserted = await db('ticket_deliveries')

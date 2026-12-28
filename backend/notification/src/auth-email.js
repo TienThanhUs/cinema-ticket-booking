@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import { createMailTransport } from './mail-transport.js';
 
 function escapeHtml(value) {
   return String(value)
@@ -16,24 +16,22 @@ export function createAuthEmailSender({
   smtpSecure = false,
   smtpUser,
   smtpPassword,
+  resendApiKey,
   transport,
 } = {}) {
   const mail =
     transport ??
-    nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpSecure,
-      ...(smtpUser && smtpPassword && { auth: { user: smtpUser, pass: smtpPassword } }),
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-    });
+    createMailTransport({ smtpHost, smtpPort, smtpSecure, smtpUser, smtpPassword, resendApiKey });
 
   async function sendAuthMail({ to, subject, text, html }) {
-    await mail.sendMail({ from: smtpFrom, to, subject, text, html });
+    try {
+      await mail.sendMail({ from: smtpFrom, to, subject, text, html });
+    } catch (error) {
+      console.warn(
+        JSON.stringify({ message: 'Email delivery failed', code: error.code || 'DELIVERY_ERROR' })
+      );
+      throw error;
+    }
   }
 
   return {

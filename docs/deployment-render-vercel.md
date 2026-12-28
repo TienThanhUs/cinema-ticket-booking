@@ -18,3 +18,14 @@ Vercel phục vụ giao diện Vite và chuyển tiếp `/api/*` đến Render. 
 - `PAYMENT_DEMO` được bật cho môi trường trình diễn. Không xử lý thanh toán thật.
 - Chức năng xác thực email và gửi vé cần SMTP hợp lệ. Render Free chặn cổng SMTP 25, 465 và 587. Chưa cấu hình SMTP thì gửi email sẽ thất bại. Có thể cấu hình các biến `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` khi có máy chủ SMTP hỗ trợ cổng được phép.
 - Không đưa khóa bí mật hoặc URL kết nối PostgreSQL vào Git.
+
+## Gửi email qua HTTPS trên Render Free
+
+Render Free chặn các cổng SMTP 25, 465 và 587. Gmail SMTP không hỗ trợ cổng 2525 theo cấu hình chính thức. Ứng dụng hỗ trợ Resend qua HTTPS khi đặt hai biến sau trên web service Render.
+
+- `RESEND_API_KEY` là API key có quyền gửi email của Resend.
+- `RESEND_FROM` là địa chỉ gửi thuộc domain đã xác minh trong Resend.
+
+Để thử với tài khoản Resend, có thể dùng `onboarding@resend.dev`. Địa chỉ này chỉ gửi được đến email của chủ tài khoản Resend. Muốn gửi cho khách hàng bất kỳ, hãy xác minh domain và dùng địa chỉ trên domain đó.
+
+Sau khi lưu và deploy, đăng ký bằng email nhận phù hợp. Không đưa API key vào Git hoặc biến `VITE_*`.

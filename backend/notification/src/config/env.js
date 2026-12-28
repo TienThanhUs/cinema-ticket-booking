@@ -28,6 +28,8 @@ export const envSchema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
+    RESEND_API_KEY: optionalSmtpCredential,
+    RESEND_FROM: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
     SMTP_HOST: z.string().default('localhost'),
     SMTP_PORT: z.coerce.number().int().positive().default(1025),
     SMTP_FROM: z.email().default('ve@cinema.local'),
@@ -40,6 +42,13 @@ export const envSchema = z
     NOTIFICATION_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
   })
   .superRefine((config, context) => {
+    if (Boolean(config.RESEND_API_KEY) !== Boolean(config.RESEND_FROM)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['RESEND_FROM'],
+        message: 'RESEND_API_KEY and RESEND_FROM must be configured together',
+      });
+    }
     if (Boolean(config.SMTP_USER) !== Boolean(config.SMTP_PASSWORD)) {
       context.addIssue({
         code: 'custom',

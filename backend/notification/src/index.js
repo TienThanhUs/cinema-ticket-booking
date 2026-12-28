@@ -15,7 +15,8 @@ await integration.prepare?.(db);
 const smtpConfig = {
   smtpHost: env.SMTP_HOST,
   smtpPort: env.SMTP_PORT,
-  smtpFrom: env.SMTP_FROM,
+  smtpFrom: env.RESEND_FROM ?? env.SMTP_FROM,
+  resendApiKey: env.RESEND_API_KEY,
   smtpSecure: env.SMTP_SECURE,
   smtpUser: env.SMTP_USER,
   smtpPassword: env.SMTP_PASSWORD,
