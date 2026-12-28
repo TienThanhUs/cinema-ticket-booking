@@ -301,13 +301,13 @@ export const test = authTest.extend({
       ]);
     }
 
-    async function provisionHistoryShowtime(cleanup) {
+    async function provisionHistoryShowtime(cleanup, namespaceSuffix) {
       const identity = unique();
       const cinema = await create(
         'cinemas',
         {
           name: identity.name,
-          slug: `${identity.code}-task11`,
+          slug: identity.code + namespaceSuffix,
           address: '1 Nguyễn Huệ',
           city: 'Hồ Chí Minh',
         },
@@ -327,7 +327,7 @@ export const test = authTest.extend({
       );
       const fixture = await provisionShowtime(cleanup, {
         cinemaId: cinema.id,
-        namespaceSuffix: '-task11',
+        namespaceSuffix,
       });
       return {
         ...fixture,
@@ -350,10 +350,10 @@ export const test = authTest.extend({
           return responseData(await request('GET', `/api/v1/users/${id}`));
         },
         trackRegisteredCustomer,
-        async createHistoryCustomer() {
+        async createHistoryCustomer({ namespaceSuffix = '-task11' } = {}) {
           const identity = unique();
           const credentials = {
-            email: `${identity.code}-task11@example.test`,
+            email: `${identity.code}${namespaceSuffix}@example.test`,
             password: `Aa9-${randomUUID()}`,
           };
           trackRegisteredCustomer(credentials.email);
@@ -367,10 +367,10 @@ export const test = authTest.extend({
           );
           return { user, credentials };
         },
-        createHistoryShowtime() {
+        createHistoryShowtime({ namespaceSuffix = '-task11' } = {}) {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
-          const setup = provisionHistoryShowtime(cleanup);
+          const setup = provisionHistoryShowtime(cleanup, namespaceSuffix);
           pendingSetups.push(setup);
           return setup;
         },
