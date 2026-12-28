@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { formatCurrency } from '../../shared/src/utils/format.js';
+import { captureResponse, expectTicketRecipient, localOrigin } from '../helpers/checkout.js';
 import { customerRequest, historyPath } from '../helpers/history-booking.js';
 import { responseData, test } from '../helpers/test-data.js';
 
@@ -10,29 +11,6 @@ const settleTimeout = 20_000;
 test.skip(process.env.E2E_REAL_BOOKINGS !== '1', 'Requires a standard isolated Compose stack');
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 test.describe.configure({ timeout: 60_000 });
-
-function localOrigin(value) {
-  const url = new URL(value);
-  if (
-    !['http:', 'https:'].includes(url.protocol) ||
-    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-    url.href !== `${url.origin}/`
-  ) {
-    throw new Error('Run checkout only with local app and Mailpit HTTP origins.');
-  }
-  return url.origin;
-}
-
-async function captureResponse(page, method, path, action) {
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (result) => result.request().method() === method && new URL(result.url()).pathname === path,
-      { timeout: 10_000 }
-    ),
-    action(),
-  ]);
-  return response;
-}
 
 async function signIn(page, { credentials, user }) {
   await page.goto('/login');
@@ -229,21 +207,5 @@ test('signed-in customer pays for selected seats and receives their ticket', asy
     seats: seatCodes.map((seatCode) => ({ seatCode, seatType: 'standard', unitPrice })),
   });
 
-  await expect
-    .poll(
-      async () => {
-        const inbox = await request.get(`${mailpit}/api/v1/search`, {
-          params: { query: `to:${contact.email}` },
-          maxRedirects: 0,
-          timeout: 4000,
-        });
-        expect(inbox.status()).toBe(200);
-        const { messages } = await inbox.json();
-        return messages
-          .filter(({ Subject }) => Subject === `Vé xem phim ${settled.bookingCode}`)
-          .map(({ To }) => To.map(({ Address }) => Address));
-      },
-      { timeout: settleTimeout }
-    )
-    .toEqual([[contact.email]]);
+  await expectTicketRecipient(request, mailpit, settled.bookingCode, contact.email, settleTimeout);
 });
