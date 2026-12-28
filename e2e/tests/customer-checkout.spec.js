@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { formatCurrency } from '../../shared/src/utils/format.js';
-import { captureResponse, expectTicketRecipient, localOrigin } from '../helpers/checkout.js';
+import { captureResponse, expectTicketEmail, localOrigin } from '../helpers/checkout.js';
 import { customerRequest, historyPath } from '../helpers/history-booking.js';
 import { responseData, test } from '../helpers/test-data.js';
 
@@ -207,5 +207,11 @@ test('signed-in customer pays for selected seats and receives their ticket', asy
     seats: seatCodes.map((seatCode) => ({ seatCode, seatType: 'standard', unitPrice })),
   });
 
-  await expectTicketRecipient(request, mailpit, settled.bookingCode, contact.email, settleTimeout);
+  await test.step('Verify the delivered ticket email and booking QR', () =>
+    expectTicketEmail(
+      request,
+      mailpit,
+      { bookingCode: settled.bookingCode, contact, hold: holdDetails },
+      settleTimeout
+    ));
 });

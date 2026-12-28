@@ -1,20 +1,19 @@
 import { expect } from '@playwright/test';
 import { formatCurrency, formatDateTime } from '../../shared/src/utils/format.js';
-import { captureResponse, expectTicketRecipient, localOrigin } from '../helpers/checkout.js';
+import { captureResponse, expectTicketEmail, localOrigin } from '../helpers/checkout.js';
 import { apiRequest, responseData, test } from '../helpers/test-data.js';
 
 const holdsPath = '/api/v1/seat-holds';
 const checkoutsPath = '/api/v1/checkouts';
 const lookupPath = '/api/v1/bookings/lookup';
 const settleTimeout = 20_000;
-const contact = { name: 'Khách kiểm thử Task 14', email: 'synthetic@example.test' };
 const maskedEmail = 's***@example.test';
 
 test.skip(process.env.E2E_REAL_BOOKINGS !== '1', 'Requires a standard isolated Compose stack');
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 test.describe.configure({ timeout: 60_000 });
 
-async function lookUpTicket(page, code) {
+async function lookUpTicket(page, code, email) {
   await expect(page).toHaveURL('/booking-lookup');
   await page.getByLabel('Mã đặt chỗ').fill(code);
   const lookup = await captureResponse(page, 'POST', lookupPath, () =>
@@ -34,7 +33,7 @@ async function lookUpTicket(page, code) {
     })
   ).toBeVisible();
   await expect(main.getByText(`Email nhận vé ${maskedEmail}`, { exact: true })).toBeVisible();
-  await expect(main.getByText(contact.email, { exact: false })).toHaveCount(0);
+  await expect(main.getByText(email, { exact: false })).toHaveCount(0);
   return ticket;
 }
 
@@ -50,6 +49,10 @@ test('guest pays and looks up the ticket, with private access tied to the origin
   const { showtime, movie, unitPrice, beforeTeardown } = await testData.createHistoryShowtime({
     namespaceSuffix: '-task14',
   });
+  const contact = {
+    name: 'Khách kiểm thử Task 14',
+    email: `synthetic-${showtime.id}@example.test`,
+  };
   const context = page.context();
   const sessionRequest = (method, path, data) =>
     apiRequest(context, method, path, { headers: { origin }, data });
@@ -198,7 +201,7 @@ test('guest pays and looks up the ticket, with private access tied to the origin
   await expect(result.getByText(`Tổng ${formatCurrency(total)}`, { exact: true })).toBeVisible();
 
   await result.getByRole('link', { name: 'Tra cứu vé', exact: true }).click();
-  const ownerTicket = await lookUpTicket(page, paid.bookingCode);
+  const ownerTicket = await lookUpTicket(page, paid.bookingCode, contact.email);
   bookingId = ownerTicket.cancellation?.bookingId;
   expect(bookingId).toMatch(/^[\da-f-]{36}$/i);
   const publicTicket = { ...ticketInfo, status: 'confirmed', maskedEmail };
@@ -221,7 +224,7 @@ test('guest pays and looks up the ticket, with private access tied to the origin
   try {
     const stranger = await unrelated.newPage();
     await stranger.goto('/booking-lookup');
-    expect(await lookUpTicket(stranger, paid.bookingCode)).toEqual(publicTicket);
+    expect(await lookUpTicket(stranger, paid.bookingCode, contact.email)).toEqual(publicTicket);
     await expect(stranger.getByRole('button', { name: 'Hủy vé', exact: true })).toHaveCount(0);
     for (const [path, status] of [
       [bookingPath, 401],
@@ -234,5 +237,11 @@ test('guest pays and looks up the ticket, with private access tied to the origin
   } finally {
     await unrelated.close();
   }
-  await expectTicketRecipient(request, mailpit, paid.bookingCode, contact.email, settleTimeout);
+  await test.step('Verify the delivered ticket email and booking QR', () =>
+    expectTicketEmail(
+      request,
+      mailpit,
+      { bookingCode: paid.bookingCode, contact, hold: holdDetails },
+      settleTimeout
+    ));
 });

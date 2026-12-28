@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
 import { expect } from '@playwright/test';
+import QRCode from 'qrcode';
+import { formatDateTime } from '../../shared/src/utils/format.js';
 
 export function localOrigin(value) {
   const url = new URL(value);
@@ -23,22 +26,56 @@ export async function captureResponse(page, method, path, action) {
   return response;
 }
 
-export async function expectTicketRecipient(request, mailpit, bookingCode, email, timeout) {
+export async function expectTicketEmail(request, mailpit, { bookingCode, contact, hold }, timeout) {
+  const subject = `Vé xem phim ${bookingCode}`;
+  const options = { maxRedirects: 0, timeout: 4000 };
+  let matches;
   await expect
     .poll(
       async () => {
         const inbox = await request.get(`${mailpit}/api/v1/search`, {
-          params: { query: `to:${email}` },
-          maxRedirects: 0,
-          timeout: 4000,
+          ...options,
+          params: { query: `to:${contact.email}` },
         });
         expect(inbox.status()).toBe(200);
         const { messages } = await inbox.json();
-        return messages
-          .filter(({ Subject }) => Subject === `Vé xem phim ${bookingCode}`)
-          .map(({ To }) => To.map(({ Address }) => Address));
+        matches = messages.filter(({ Subject }) => Subject === subject);
+        return matches.length;
       },
       { timeout }
     )
-    .toEqual([[email]]);
+    .toBe(1);
+
+  const messagePath = `${mailpit}/api/v1/message/${encodeURIComponent(matches[0].ID)}`;
+  const detail = await request.get(messagePath, options);
+  expect(detail.status()).toBe(200);
+  const message = await detail.json();
+  expect(message.Subject).toBe(subject);
+  expect(message.To.map(({ Address }) => Address)).toEqual([contact.email]);
+  expect(message.Text.trimEnd().split(/\r?\n/)).toEqual([
+    `Xin chào ${contact.name},`,
+    `Mã đặt chỗ: ${bookingCode}`,
+    `${hold.movieTitle} · ${hold.cinemaName}`,
+    `Suất chiếu: ${formatDateTime(hold.startsAt)}`,
+    `Ghế: ${hold.seats.join(', ')}`,
+    'Vui lòng xuất trình mã QR đính kèm khi đến rạp.',
+  ]);
+  expect(message.Attachments).toHaveLength(1);
+  const [attachment] = message.Attachments;
+  expect(attachment).toMatchObject({ FileName: 'ticket-qr.png', ContentType: 'image/png' });
+  expect(attachment.PartID).toMatch(/\S/);
+
+  const image = await request.get(
+    `${messagePath}/part/${encodeURIComponent(attachment.PartID)}`,
+    options
+  );
+  expect(image.status()).toBe(200);
+  expect(image.headers()['content-type']).toBe('image/png');
+  // The notification service encodes the bare booking code using qrcode's PNG defaults.
+  const expectedPng = await QRCode.toBuffer(bookingCode, { type: 'png' });
+  const expectedHash = createHash('sha256').update(expectedPng).digest('hex');
+  const downloadedHash = createHash('sha256')
+    .update(await image.body())
+    .digest('hex');
+  expect(downloadedHash).toBe(expectedHash);
 }
