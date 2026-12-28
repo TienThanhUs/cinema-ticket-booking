@@ -139,6 +139,7 @@ export const test = authTest.extend({
         format = 'imax',
         startsAt = nextShowtimeSlot().startsAt,
         namespaceSuffix = '',
+        seatCount = 2,
       }
     ) {
       const identity = unique();
@@ -162,10 +163,10 @@ export const test = authTest.extend({
           cinemaId,
           name: identity.name,
           screenType: format === 'imax' ? 'imax' : 'standard',
-          seats: [1, 2].map((colNumber) => ({
-            colNumber,
+          seats: Array.from({ length: seatCount }, (_, index) => ({
+            colNumber: index + 1,
             rowLabel: 'A',
-            seatCode: `A${colNumber}`,
+            seatCode: `A${index + 1}`,
             seatType: 'standard',
           })),
         },
@@ -186,9 +187,9 @@ export const test = authTest.extend({
       return { ...identity, date, movie, room, showtime, teardown: () => teardownSetup(cleanup) };
     }
 
-    async function provisionSchedulingFixtures(cleanup) {
+    async function provisionSchedulingFixtures(cleanup, { namespaceSuffix, finishOnTeardown }) {
       const identity = unique();
-      const slug = `${identity.code}-task09`;
+      const slug = identity.code + namespaceSuffix;
       const cinema = await create(
         'cinemas',
         { name: identity.name, slug, address: '1 Nguyễn Huệ', city: 'Hồ Chí Minh' },
@@ -269,10 +270,21 @@ export const test = authTest.extend({
             throw new Error('E2E cleanup received a showtime outside the fixture scope.');
           }
           const path = `${adminPath}/showtimes/${showtime.id}`;
-          await request('DELETE', path);
+          let expectedStatus = 'cancelled';
+          if (finishOnTeardown && ['started', 'completed'].includes(showtime.status)) {
+            // A started show can only finish. A completed show already occupies a terminal state.
+            expectedStatus = 'completed';
+            if (showtime.status === 'started') {
+              await request('PATCH', `${path}/status`, { status: expectedStatus });
+            }
+          } else {
+            await request('DELETE', path);
+          }
           const current = await responseData(await request('GET', path));
-          if (current.id !== showtime.id || current.status !== 'cancelled') {
-            throw new Error('E2E cleanup could not verify fixture showtime cancellation.');
+          if (current.id !== showtime.id || current.status !== expectedStatus) {
+            throw new Error(
+              `E2E cleanup could not verify fixture showtime status ${expectedStatus}.`
+            );
           }
         }
         return true;
@@ -280,33 +292,64 @@ export const test = authTest.extend({
       return { cinema, movie, room, manager, credentials, unitPrice };
     }
 
-    function trackRegisteredCustomer(email) {
-      cleanupBySetup.push([
-        async () => {
-          const request = await (adminRequest ??= connectAdmin());
-          const query = new URLSearchParams({ q: email, role: 'customer' });
-          const users = await responseData(await request('GET', `/api/v1/users?${query}`));
-          // Registration can persist before the browser receives its response.
-          const user = users.find((entry) => entry.email === email && entry.role === 'customer');
-          if (!user) return true;
-          const path = `/api/v1/users/${user.id}`;
-          await request('PATCH', path, { isActive: false });
-          const current = await responseData(await request('GET', path));
-          if (current.id !== user.id || current.email !== email || current.isActive !== false) {
-            throw new Error('E2E cleanup could not verify customer deactivation.');
-          }
-          return true;
-        },
-      ]);
+    function registerFixtureUserCleanup(email, role, cleanup) {
+      cleanup.push(async () => {
+        const request = await (adminRequest ??= connectAdmin());
+        const query = new URLSearchParams({ q: email, role });
+        const users = await responseData(await request('GET', `/api/v1/users?${query}`));
+        // Registration can persist before the browser receives its response.
+        const user = users.find((entry) => entry.email === email && entry.role === role);
+        if (!user) return true;
+        const path = `/api/v1/users/${user.id}`;
+        await request('PATCH', path, { isActive: false });
+        const current = await responseData(await request('GET', path));
+        if (current.id !== user.id || current.email !== email || current.isActive !== false) {
+          throw new Error(`E2E cleanup could not verify fixture ${role} deactivation.`);
+        }
+        return true;
+      });
     }
 
-    async function provisionHistoryShowtime(cleanup) {
+    function trackRegisteredCustomer(email) {
+      const cleanup = [];
+      cleanupBySetup.push(cleanup);
+      registerFixtureUserCleanup(email, 'customer', cleanup);
+    }
+
+    async function provisionCheckinStaff(cleanup, cinemaId) {
+      const identity = unique();
+      const slug = `${identity.code}-task16-checkin`;
+      const assignedCinemaId =
+        cinemaId ??
+        (
+          await create(
+            'cinemas',
+            { name: identity.name, slug, address: '1 Nguyễn Huệ', city: 'Hồ Chí Minh' },
+            cleanup,
+            true
+          )
+        ).id;
+      const credentials = { email: `${slug}@example.test`, password: `Aa9-${randomUUID()}` };
+      registerFixtureUserCleanup(credentials.email, 'staff', cleanup);
+      const request = await (adminRequest ??= connectAdmin());
+      const user = await responseData(
+        await request('POST', '/api/v1/users', {
+          ...credentials,
+          fullName: identity.name,
+          role: 'staff',
+          cinemaId: assignedCinemaId,
+        })
+      );
+      return { user, credentials };
+    }
+
+    async function provisionHistoryShowtime(cleanup, namespaceSuffix) {
       const identity = unique();
       const cinema = await create(
         'cinemas',
         {
           name: identity.name,
-          slug: `${identity.code}-task11`,
+          slug: identity.code + namespaceSuffix,
           address: '1 Nguyễn Huệ',
           city: 'Hồ Chí Minh',
         },
@@ -326,7 +369,7 @@ export const test = authTest.extend({
       );
       const fixture = await provisionShowtime(cleanup, {
         cinemaId: cinema.id,
-        namespaceSuffix: '-task11',
+        namespaceSuffix,
       });
       return {
         ...fixture,
@@ -349,10 +392,25 @@ export const test = authTest.extend({
           return responseData(await request('GET', `/api/v1/users/${id}`));
         },
         trackRegisteredCustomer,
-        async createHistoryCustomer() {
+        createCheckinStaff(cinemaId) {
+          const cleanup = [];
+          cleanupBySetup.push(cleanup);
+          const setup = provisionCheckinStaff(cleanup, cinemaId);
+          pendingSetups.push(setup);
+          return setup;
+        },
+        async getAdminBooking(id) {
+          const request = await (adminRequest ??= connectAdmin());
+          return responseData(await request('GET', `${adminPath}/bookings/${id}`));
+        },
+        async cancelAdminBooking(id, reason, acceptedStatus) {
+          const request = await (adminRequest ??= connectAdmin());
+          return request('POST', `${adminPath}/bookings/${id}/cancel`, { reason }, acceptedStatus);
+        },
+        async createHistoryCustomer({ namespaceSuffix = '-task11' } = {}) {
           const identity = unique();
           const credentials = {
-            email: `${identity.code}-task11@example.test`,
+            email: `${identity.code}${namespaceSuffix}@example.test`,
             password: `Aa9-${randomUUID()}`,
           };
           trackRegisteredCustomer(credentials.email);
@@ -366,17 +424,17 @@ export const test = authTest.extend({
           );
           return { user, credentials };
         },
-        createHistoryShowtime() {
+        createHistoryShowtime({ namespaceSuffix = '-task11' } = {}) {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
-          const setup = provisionHistoryShowtime(cleanup);
+          const setup = provisionHistoryShowtime(cleanup, namespaceSuffix);
           pendingSetups.push(setup);
           return setup;
         },
-        createSchedulingFixtures() {
+        createSchedulingFixtures({ namespaceSuffix = '-task09', finishOnTeardown = false } = {}) {
           const cleanup = [];
           cleanupBySetup.push(cleanup);
-          const setup = provisionSchedulingFixtures(cleanup);
+          const setup = provisionSchedulingFixtures(cleanup, { namespaceSuffix, finishOnTeardown });
           pendingSetups.push(setup);
           return setup;
         },
