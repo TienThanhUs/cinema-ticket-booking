@@ -23,10 +23,6 @@ function parseTestOrigin(baseURL) {
 }
 
 function credentialsFor(role, hostname) {
-  if (!roles.includes(role)) {
-    throw new Error(`Unsupported E2E login role: ${role}`);
-  }
-
   const prefix = `E2E_${role.toUpperCase()}`;
   const email = process.env[`${prefix}_EMAIL`]?.trim().toLowerCase();
   const password = process.env[`${prefix}_PASSWORD`];
@@ -41,7 +37,7 @@ function credentialsFor(role, hostname) {
 }
 
 export const test = base.extend({
-  loginAs: async ({ browser, baseURL, trace }, use, testInfo) => {
+  loginAs: async ({ browser, baseURL, trace, timezoneId }, use, testInfo) => {
     if (trace !== 'off' && trace?.mode !== 'off') {
       throw new Error('Run the E2E role login with Playwright tracing disabled.');
     }
@@ -51,9 +47,12 @@ export const test = base.extend({
     let contextCloseFailed = false;
 
     try {
-      await use(async (role) => {
-        const credentials = credentialsFor(role, hostname);
-        const pendingContext = browser.newContext({ baseURL: origin });
+      await use(async (role, fixtureCredentials) => {
+        if (!roles.includes(role)) {
+          throw new Error(`Unsupported E2E login role: ${role}`);
+        }
+        const credentials = fixtureCredentials ?? credentialsFor(role, hostname);
+        const pendingContext = browser.newContext({ baseURL: origin, timezoneId });
         pendingContexts.push(pendingContext);
         const context = await pendingContext;
 

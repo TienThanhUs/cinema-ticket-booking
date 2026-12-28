@@ -113,7 +113,7 @@ function PricingDialog({ open, onClose, cinemas, rule, onSave }) {
           <Button type="button" variant="outline" onClick={onClose}>
             Đóng
           </Button>
-          <Button disabled={saving || !cinemas.length}>
+          <Button type="submit" disabled={saving || !cinemas.length}>
             {saving ? 'Đang lưu…' : 'Lưu đơn giá'}
           </Button>
         </DialogFooter>
