@@ -8,7 +8,7 @@ Vercel phục vụ giao diện Vite và chuyển tiếp `/api/*` đến Render. 
 
 1. Tạo Vercel project từ repository và chọn nhánh triển khai. Giữ Root Directory ở thư mục gốc. Cấu hình build và output được đọc từ `vercel.json`. Ghi lại URL HTTPS chính thức của project.
 2. Trong Render, tạo Blueprint từ cùng repository và nhánh. Chọn workspace phù hợp. Nhập URL HTTPS của Vercel vào `FRONTEND_URL`. Blueprint tạo web service và PostgreSQL Free, đồng thời sinh các khóa bí mật. Nếu workspace đã có PostgreSQL Free, cần dùng cơ sở dữ liệu hiện có hoặc chọn phương án phù hợp với giới hạn của Render.
-3. Sau khi Render triển khai thành công, lấy URL HTTPS của web service và đặt `API_ORIGIN` trong Environment Variables của Vercel cho môi trường cần dùng. Redeploy Vercel để áp dụng.
+3. Sau khi Render triển khai thành công, cập nhật URL HTTPS của web service trong các rewrite của `vercel.json` nếu URL thay đổi. Redeploy Vercel để áp dụng.
 4. Kiểm tra `/api/v1/movies`, trang chủ, trang chi tiết phim và `/share/movies/:slug` trên Vercel. Kiểm tra `/readyz` trên Render.
 
 ## Lưu ý

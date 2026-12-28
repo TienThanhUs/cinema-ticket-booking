@@ -27,3 +27,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+.vercel
+
+# Vercel local project link
+.vercel/

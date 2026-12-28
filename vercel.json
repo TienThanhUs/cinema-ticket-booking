@@ -3,7 +3,14 @@
   "buildCommand": "npm run build --workspace=@cinema/frontend",
   "outputDirectory": "frontend/dist",
   "rewrites": [
-    { "source": "/share/movies/:slug", "destination": "/api/v1/share/movies/:slug" },
+    {
+      "source": "/api/:path*",
+      "destination": "https://cinema-ticket-api-uwed.onrender.com/api/:path*"
+    },
+    {
+      "source": "/share/movies/:slug",
+      "destination": "https://cinema-ticket-api-uwed.onrender.com/api/v1/share/movies/:slug"
+    },
     { "source": "/((?!api/|share/|assets/).*)", "destination": "/index.html" }
   ]
 }
