@@ -9,7 +9,7 @@ export function customerRequest(context, accessToken, origin) {
     apiRequest(context, method, path, { headers, data }, acceptedStatus);
 }
 
-export async function payForHistoryTicket(fixture, customer, request) {
+export async function payForHistoryTicket(fixture, customer, request, { cleanupPaidBooking } = {}) {
   const { showtime, unitPrice, beforeTeardown } = fixture;
   const map = await responseData(await request('GET', `/api/v1/showtimes/${showtime.id}/seats`));
   expect(map.showtime.id).toBe(showtime.id);
@@ -58,6 +58,10 @@ export async function payForHistoryTicket(fixture, customer, request) {
     }
     if (checkout?.status === 'succeeded') {
       const booking = await findBooking(checkout.bookingCode);
+      if (cleanupPaidBooking) {
+        await cleanupPaidBooking(booking);
+        return;
+      }
       const path = `/api/v1/bookings/${booking.id}`;
       await request('POST', `${path}/cancel`, { reason: 'Task 11 E2E cleanup' });
       const stored = await responseData(await request('GET', path));
