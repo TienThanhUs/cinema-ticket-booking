@@ -57,6 +57,12 @@ function MovieCard({ movie }) {
             {movie.genres.map((genre) => genre.name).join(' · ') || movie.language}
           </p>
           <p className="text-xs text-muted-foreground">{movie.durationMinutes} phút</p>
+          <p className="text-xs text-muted-foreground">{movie.language}</p>
+          {movie.synopsis && (
+            <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+              {movie.synopsis}
+            </p>
+          )}
         </div>
       </article>
     </Link>
@@ -68,6 +74,7 @@ export default function MoviesHomePage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [catalogScope, setCatalogScope] = useState('showing');
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
 
@@ -82,14 +89,14 @@ export default function MoviesHomePage() {
       pageSize: String(PAGE_SIZE),
       sort: 'title',
       order: 'asc',
-      nowShowing: 'true',
     });
+    if (catalogScope === 'showing') query.set('nowShowing', 'true');
     if (debouncedSearch) query.set('q', debouncedSearch);
     return query.toString();
-  }, [page, debouncedSearch]);
+  }, [page, debouncedSearch, catalogScope]);
 
   const moviesQuery = useQuery({
-    queryKey: ['public-movies', 'now-showing', page, debouncedSearch],
+    queryKey: ['public-movies', catalogScope, page, debouncedSearch],
     queryFn: ({ signal }) => apiFetch(`/api/v1/movies?${params}`, { signal }),
   });
 
@@ -258,13 +265,43 @@ export default function MoviesHomePage() {
         <div className="flex flex-wrap items-end justify-between gap-3 border-b-[3px] border-foreground pb-3">
           <div>
             <p className="text-xs font-bold tracking-[0.2em] text-muted-foreground uppercase">
-              Phim có suất mở bán
+              {catalogScope === 'showing' ? 'Phim có suất mở bán' : 'Danh mục phim'}
             </p>
             <h2 id="movies-heading" className="mt-1 text-2xl font-black tracking-tight uppercase">
-              {debouncedSearch ? `Kết quả cho “${debouncedSearch}”` : 'Đang chiếu'}
+              {debouncedSearch
+                ? `Kết quả cho “${debouncedSearch}”`
+                : catalogScope === 'showing'
+                  ? 'Đang chiếu'
+                  : 'Tất cả phim'}
             </h2>
           </div>
-          <span className="text-sm text-muted-foreground">{meta.total} phim</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={catalogScope === 'showing' ? 'default' : 'outline'}
+              aria-pressed={catalogScope === 'showing'}
+              onClick={() => {
+                setCatalogScope('showing');
+                setPage(1);
+              }}
+            >
+              Đang chiếu
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={catalogScope === 'all' ? 'default' : 'outline'}
+              aria-pressed={catalogScope === 'all'}
+              onClick={() => {
+                setCatalogScope('all');
+                setPage(1);
+              }}
+            >
+              Tất cả phim
+            </Button>
+            <span className="text-sm text-muted-foreground">{meta.total} phim</span>
+          </div>
         </div>
 
         {moviesQuery.isError && (
@@ -301,12 +338,18 @@ export default function MoviesHomePage() {
               <Film className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
               <div>
                 <h3 className="font-bold">
-                  {debouncedSearch ? 'Không tìm thấy phim phù hợp' : 'Hiện chưa có phim mở bán'}
+                  {debouncedSearch
+                    ? 'Không tìm thấy phim phù hợp'
+                    : catalogScope === 'showing'
+                      ? 'Hiện chưa có phim mở bán'
+                      : 'Chưa có phim được công bố'}
                 </h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {debouncedSearch
                     ? 'Thử tìm bằng tên phim khác.'
-                    : 'Các phim sẽ xuất hiện tại đây khi có suất chiếu đang mở bán.'}
+                    : catalogScope === 'showing'
+                      ? 'Các phim sẽ xuất hiện tại đây khi có suất chiếu đang mở bán.'
+                      : 'Danh mục sẽ hiển thị khi phim được công bố.'}
                 </p>
               </div>
               {debouncedSearch && (
