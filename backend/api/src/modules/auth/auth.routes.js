@@ -32,6 +32,12 @@ export function createAuthRouter({
 
   router.post('/register', validate({ body: registerSchema }), controller.register);
   router.post('/verify-email', validate({ body: verifyEmailSchema }), controller.verifyEmail);
+  router.post(
+    '/resend-verification',
+    createAuthRateLimiter({ max: authRateLimitMax }),
+    validate({ body: forgotPasswordSchema }),
+    controller.resendVerification
+  );
   router.post('/login', loginLimiter, validate({ body: loginSchema }), controller.login);
   router.post('/refresh', checkOrigin, controller.refresh);
   router.post('/logout', checkOrigin, controller.logout);

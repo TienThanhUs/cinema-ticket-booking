@@ -58,6 +58,26 @@ export function createAuthService({ authRepo, notificationClient }) {
       };
     },
 
+    async resendVerification({ email, requestId }) {
+      const user = await authRepo.findUserByEmail(email);
+      if (user && user.is_active && !user.email_verified_at) {
+        const rawToken = generateOpaqueToken(32);
+        await authRepo.createAuthToken({
+          userId: user.id,
+          type: 'verify_email',
+          tokenHash: hashToken(rawToken),
+          expiresAt: new Date(Date.now() + VERIFY_TOKEN_TTL_MS),
+        });
+        await notificationClient.sendVerificationEmail({
+          email: user.email,
+          fullName: user.full_name,
+          token: rawToken,
+          requestId,
+        });
+      }
+      return { message: 'Nếu tài khoản hợp lệ và chưa xác thực, bạn sẽ nhận được email xác thực.' };
+    },
+
     async verifyEmail({ token }) {
       const consumed = await authRepo.consumeAuthToken({
         type: 'verify_email',

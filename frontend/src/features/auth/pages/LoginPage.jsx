@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthActions } from '@/features/auth/useAuth';
+import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export default function LoginPage() {
@@ -17,6 +18,9 @@ export default function LoginPage() {
   const location = useLocation();
   const fromPath = location.state?.from?.pathname;
   const [showPassword, setShowPassword] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [resendMessage, setResendMessage] = useState('');
+  const [resending, setResending] = useState(false);
 
   const {
     register,
@@ -29,6 +33,8 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values) {
+    setVerificationEmail('');
+    setResendMessage('');
     try {
       const user = await login(values);
       if (fromPath && fromPath !== '/login') {
@@ -43,10 +49,28 @@ export default function LoginPage() {
         navigate('/', { replace: true });
       }
     } catch (err) {
+      if (err?.code === 'EMAIL_NOT_VERIFIED') setVerificationEmail(values.email);
       setError('root.server', {
         type: 'server',
         message: err?.detail || err?.message || 'Đăng nhập thất bại. Vui lòng thử lại.',
       });
+    }
+  }
+
+  async function resendVerification() {
+    setResending(true);
+    setResendMessage('');
+    try {
+      const res = await apiFetch('/api/v1/auth/resend-verification', {
+        method: 'POST',
+        body: { email: verificationEmail },
+        skipAuthRefresh: true,
+      });
+      setResendMessage(res?.data?.message || 'Đã yêu cầu gửi lại email xác thực.');
+    } catch (err) {
+      setResendMessage(err?.detail || 'Không thể gửi yêu cầu. Vui lòng thử lại.');
+    } finally {
+      setResending(false);
     }
   }
 
@@ -61,6 +85,24 @@ export default function LoginPage() {
           <Alert variant="destructive">
             <AlertDescription>{errors.root.server.message}</AlertDescription>
           </Alert>
+        )}
+
+        {verificationEmail && (
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={resendVerification}
+              disabled={resending}
+            >
+              {resending ? 'Đang gửi...' : 'Gửi lại email xác thực'}
+            </Button>
+            {resendMessage && (
+              <p role="status" className="text-sm">
+                {resendMessage}
+              </p>
+            )}
+          </div>
         )}
 
         <div className="space-y-1.5">

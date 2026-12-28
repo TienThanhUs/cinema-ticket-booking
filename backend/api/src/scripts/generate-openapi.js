@@ -250,6 +250,23 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
+  path: '/api/v1/auth/resend-verification',
+  operationId: 'resendVerification',
+  tags: ['Auth'],
+  summary: 'Yêu cầu gửi lại email xác thực',
+  security: [],
+  request: { body: { content: { 'application/json': { schema: forgotPasswordSchema } } } },
+  responses: {
+    200: {
+      description: 'Đã tiếp nhận yêu cầu',
+      content: { 'application/json': { schema: messageResponseSchema } },
+    },
+    429: problemResponse('Quá nhiều yêu cầu'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
   path: '/api/v1/auth/forgot-password',
   operationId: 'forgotPassword',
   tags: ['Auth'],

@@ -36,6 +36,18 @@ export function createAuthController({ authService }) {
       }
     },
 
+    async resendVerification(req, res, next) {
+      try {
+        const result = await authService.resendVerification({
+          ...req.validated.body,
+          requestId: req.id,
+        });
+        return res.status(200).json({ data: result });
+      } catch (err) {
+        return next(err);
+      }
+    },
+
     async verifyEmail(req, res, next) {
       try {
         const result = await authService.verifyEmail(req.validated.body);

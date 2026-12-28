@@ -11,6 +11,7 @@
 ## Endpoints
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/verify-email`
+- `POST /api/v1/auth/resend-verification` (rate limited)
 - `POST /api/v1/auth/login` (rate limited)
 - `POST /api/v1/auth/refresh` (kiểm tra `Origin`)
 - `POST /api/v1/auth/logout` (kiểm tra `Origin`)
