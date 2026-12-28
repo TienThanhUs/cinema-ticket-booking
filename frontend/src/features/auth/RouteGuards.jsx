@@ -8,7 +8,7 @@ import { useAuthState } from './useAuth';
 export function AuthLoadingFallback() {
   return (
     <div
-      className="mx-auto max-w-2xl space-y-4 p-6"
+      className="mx-auto min-h-[85vh] max-w-2xl space-y-4 p-6"
       aria-busy="true"
       aria-label="Đang kiểm tra phiên đăng nhập"
     >

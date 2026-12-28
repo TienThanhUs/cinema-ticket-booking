@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError } from '@cinema/shared/server/http';
-import { generateOpaqueToken, hashToken } from '../../middlewares/seatBookingAuth.js';
+import { generateOpaqueToken, hashToken, isOwnerMatch } from '../../middlewares/seatBookingAuth.js';
 import {
   countActiveHoldsByOwner,
   expireStaleForSeats,
   findShowtimeById,
   getShowtimeSeatsWithStatus,
+  listBookingsByUser,
   lockShowtimeSeats,
 } from './repository.js';
 import {
@@ -24,12 +25,6 @@ function formatShowtimeSummary(row) {
     startsAt: new Date(row.starts_at).toISOString(),
     status: row.status,
   };
-}
-
-function isOwnerMatch(row, { userId, token, tokenHashColumn }) {
-  if (userId && row.user_id === userId) return true;
-  if (!row.user_id && token && row[tokenHashColumn] === hashToken(token)) return true;
-  return false;
 }
 
 export async function getSeatMap(db, showtimeId, config) {
@@ -325,6 +320,25 @@ export async function createBooking(
       })),
     };
   });
+}
+
+export async function getBookingHistory(db, { userId, page, pageSize }) {
+  const { rows, total } = await listBookingsByUser(db, { userId, page, pageSize });
+  const data = rows.map((row) => ({
+    id: row.id,
+    bookingCode: row.booking_code,
+    status: row.status,
+    totalAmount: row.total_amount,
+    createdAt: row.created_at.toISOString(),
+    showtime: {
+      id: row.showtime_id,
+      movieTitle: row.movie_title,
+      cinemaName: row.cinema_name,
+      screenName: row.screen_name,
+      startsAt: row.starts_at.toISOString(),
+    },
+  }));
+  return { data, meta: { page, pageSize, total } };
 }
 
 export async function getBookingById(db, { bookingId, userId, guestToken }) {

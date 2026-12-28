@@ -166,7 +166,7 @@ function ShowtimeDialog({ open, onOpenChange, cinemas, movies, rooms, onSave, us
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Đóng
           </Button>
-          <Button disabled={saving || !availableRooms.length}>
+          <Button type="submit" disabled={saving || !availableRooms.length}>
             {saving ? 'Đang lưu…' : 'Lưu suất chiếu'}
           </Button>
         </DialogFooter>

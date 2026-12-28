@@ -70,7 +70,7 @@ function run(args, env) {
 for (const role of roles)
   await run(['run', 'migrate', '--workspace=@cinema/' + role], environment(role));
 if (process.env.SEED_CATALOG === 'true') {
-  for (const name of ['01_concessions.js', '02_catalog.js', '04_seat_booking.js']) {
+  for (const name of ['01_concessions.js', '02_catalog.js', '04_seat_booking.js', '06_aeonbeta_sample_movies.js']) {
     await run(
       ['run', 'seed', '--workspace=@cinema/api', '--', '--specific=' + name],
       environment('api')

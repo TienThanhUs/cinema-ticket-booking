@@ -83,7 +83,7 @@ export function installFixtureRoutes(app, db) {
         cinema_name: 'Rạp kiểm thử',
         screen_name: 'Phòng 1',
         starts_at: new Date(Date.now() + 3600000),
-        status: 'scheduled',
+        status: 'on_sale',
       });
       await trx('showtime_seats').insert({
         id: seatId,

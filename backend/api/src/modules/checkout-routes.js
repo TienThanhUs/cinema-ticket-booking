@@ -143,7 +143,9 @@ export function mountCheckout(app, { db, identity, booking, secureCookies, allow
     }),
     async (req, res) => {
       const { code } = validated(bookingLookup, req.body);
-      const result = await booking.lookup(db, { code });
+      const user = await identity(req);
+      const guestToken = req.get('x-guest-token') || getGuestSession(req, res);
+      const result = await booking.lookup(db, { code, userId: user?.id, guestToken });
       if (!result) throw new HttpError(404, 'Không tìm thấy vé');
       const data = bookingView.parse(result);
       delete data.maskedEmail;

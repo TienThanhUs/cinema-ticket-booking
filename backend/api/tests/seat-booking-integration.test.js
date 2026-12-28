@@ -7,13 +7,47 @@ import { webhookSignature } from '@cinema/shared/server/service-auth';
 import knexConfig from '../knexfile.js';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { cleanupExpiredRecords } from '../src/modules/seat-booking/repository.js';
+import { hashToken } from '../src/middlewares/seatBookingAuth.js';
+import { cleanupExpiredRecords, listBookingsByUser } from '../src/modules/seat-booking/repository.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
 const testDbUrl = process.env.API_TEST_DATABASE_URL;
 const describeDb = testDbUrl ? describe : describe.skip;
 
 const SHOWTIME_ID = '11111111-1111-4111-8111-111111111101';
+const HISTORY_USER_ID = 'history-user-a';
+const OTHER_HISTORY_USER_ID = 'history-user-b';
+const HISTORY_BOOKING_IDS = [
+  '20000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000002',
+  '20000000-0000-4000-8000-000000000003',
+];
+
+async function insertHistoryBookings(db) {
+  const earlier = new Date('2026-12-19T10:00:00Z');
+  const later = new Date('2026-12-20T10:00:00Z');
+  const fixtures = [
+    { id: HISTORY_BOOKING_IDS[0], user_id: HISTORY_USER_ID, created_at: earlier },
+    { id: HISTORY_BOOKING_IDS[1], user_id: HISTORY_USER_ID, created_at: later },
+    { id: HISTORY_BOOKING_IDS[2], user_id: HISTORY_USER_ID, created_at: later },
+    { id: randomUUID(), user_id: OTHER_HISTORY_USER_ID, created_at: later },
+    { id: randomUUID(), user_id: null, created_at: later, guest_token_hash: 'a'.repeat(64) },
+  ];
+
+  await db('bookings').insert(
+    fixtures.map((fixture) => ({
+      booking_code: fixture.id.replaceAll('-', ''),
+      showtime_id: SHOWTIME_ID,
+      status: 'paid',
+      total_amount: 120_000,
+      customer_name: 'History Test',
+      customer_email: 'history@example.com',
+      customer_phone: '0901234567',
+      expires_at: later,
+      ...fixture,
+    }))
+  );
+}
 
 async function signUserJwt(sub, ttlSeconds = 900) {
   return signAccessToken(
@@ -55,6 +89,49 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
 
     const seats = await db('showtime_seats').where('showtime_id', SHOWTIME_ID).select('*');
     seatsByCode = new Map(seats.map((s) => [s.seat_code, s]));
+  });
+
+  it('paginates only the owner bookings with deterministic ordering and a matching total', async () => {
+    await insertHistoryBookings(db);
+
+    const firstPage = await listBookingsByUser(db, {
+      userId: HISTORY_USER_ID,
+      page: 1,
+      pageSize: 2,
+    });
+    expect(firstPage.total).toBe(3);
+    expect(firstPage.rows.map(({ id }) => id)).toEqual([
+      HISTORY_BOOKING_IDS[2],
+      HISTORY_BOOKING_IDS[1],
+    ]);
+    expect(firstPage.rows[0]).toMatchObject({
+      showtime_id: SHOWTIME_ID,
+      movie_title: expect.any(String),
+      cinema_name: expect.any(String),
+      screen_name: expect.any(String),
+      starts_at: expect.any(Date),
+    });
+
+    const secondPage = await listBookingsByUser(db, {
+      userId: HISTORY_USER_ID,
+      page: 2,
+      pageSize: 2,
+    });
+    expect(secondPage.total).toBe(3);
+    expect(secondPage.rows.map(({ id }) => id)).toEqual([HISTORY_BOOKING_IDS[0]]);
+
+    const pastEnd = await listBookingsByUser(db, { userId: HISTORY_USER_ID, page: 3, pageSize: 2 });
+    expect(pastEnd).toEqual({ rows: [], total: 3 });
+  });
+
+  it('returns an empty history for a user without bookings and rejects a missing owner', async () => {
+    await insertHistoryBookings(db);
+
+    const result = await listBookingsByUser(db, { userId: 'new-customer', page: 1, pageSize: 20 });
+    expect(result).toEqual({ rows: [], total: 0 });
+    await expect(listBookingsByUser(db, { userId: null, page: 1, pageSize: 20 })).rejects.toThrow(
+      'A booking owner is required'
+    );
   });
 
   it('returns seat map under 100ms and handles 404/422', async () => {
@@ -490,7 +567,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(badOrigin.status).toBe(403);
     });
 
-    it('synchronizes the guest hold cookie and completes real checkout payment', async () => {
+    it('uses the guest checkout cookie to cancel a paid ticket found by lookup', async () => {
       const checkoutApp = createApp({
         db,
         webhookSecret: env.WEBHOOK_SECRET,
@@ -550,38 +627,62 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
 
       const completedCheckout = await guest.get(`/api/v1/checkouts/${checkoutId}`).expect(200);
       expect(completedCheckout.body.data.status).toBe('succeeded');
-      expect(completedCheckout.body.data.bookingCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+      const { bookingCode } = completedCheckout.body.data;
+      expect(bookingCode).toMatch(/^[A-Za-z0-9_-]{22}$/);
+
+      const lookup = await guest
+        .post('/api/v1/bookings/lookup')
+        .send({ code: bookingCode })
+        .expect(200);
+      expect(lookup.body.data.status).toBe('confirmed');
+      const { bookingId } = lookup.body.data.cancellation;
+
+      const withoutSession = await request(checkoutApp)
+        .post('/api/v1/bookings/lookup')
+        .send({ code: bookingCode })
+        .expect(200);
+      expect(withoutSession.body.data).not.toHaveProperty('cancellation');
+      await request(checkoutApp).post(`/api/v1/bookings/${bookingId}/cancel`).expect(401);
+
+      await guest
+        .post(`/api/v1/bookings/${bookingId}/cancel`)
+        .set('origin', 'http://localhost:5173')
+        .expect(200);
+      const after = await guest
+        .post('/api/v1/bookings/lookup')
+        .send({ code: bookingCode })
+        .expect(200);
+      expect(after.body.data.status).toBe('cancelled');
+      expect(after.body.data).not.toHaveProperty('cancellation');
+      const seatMap = await guest.get(`/api/v1/showtimes/${SHOWTIME_ID}/seats`).expect(200);
+      expect(seatMap.body.data.seats.filter(({ id }) => id === a1 || id === a2)).toEqual([
+        expect.objectContaining({ id: a1, status: 'available' }),
+        expect.objectContaining({ id: a2, status: 'available' }),
+      ]);
     });
 
-    it('integrates checkout -> adapter -> booking (success, expired hold, and idempotent confirm)', async () => {
+    it('shows a paid checkout in customer history and updates it after cancellation', async () => {
       const checkoutApp = createApp({
         db,
         webhookSecret: env.WEBHOOK_SECRET,
         secureCookies: false,
         demo: true,
-        identity: (req) => {
-          const id = req.get('x-test-user-id');
-          return id
-            ? { id, role: 'customer', contact: { name: 'Khách Adapter', email: 'adapter@example.com' } }
-            : null;
-        },
-        installAuth: (instance) => {
-          instance.use((req, _res, next) => {
-            const id = req.get('x-test-user-id');
-            if (id) req.user = { id };
-            next();
-          });
-        },
       });
 
       const a1 = seatsByCode.get('A1').id;
       const a2 = seatsByCode.get('A2').id;
       const userId = 'adapter-user-1';
+      const authorization = `Bearer ${await signUserJwt(userId)}`;
+      const before = await request(checkoutApp)
+        .get('/api/v1/bookings/me')
+        .set('authorization', authorization)
+        .expect(200);
+      expect(before.body.data).toEqual([]);
 
       // 1. Hold seats via seat-booking API
       const holdRes = await request(checkoutApp)
         .post('/api/v1/seat-holds')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({ showtimeId: SHOWTIME_ID, seatIds: [a1, a2] });
       expect(holdRes.status).toBe(201);
       const { holdId, totalAmount } = holdRes.body.data;
@@ -589,7 +690,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       // 2. Inspect hold via checkout endpoint
       const inspectRes = await request(checkoutApp)
         .get(`/api/v1/checkout-holds/${holdId}`)
-        .set('x-test-user-id', userId);
+        .set('authorization', authorization);
       expect(inspectRes.status).toBe(200);
       expect(inspectRes.body.data.seats).toEqual(['A1', 'A2']);
       expect(inspectRes.body.data.ticketTotal).toBe(totalAmount);
@@ -598,7 +699,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       const checkoutRes = await request(checkoutApp)
         .post('/api/v1/checkouts')
         .set('origin', 'http://localhost:5173')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({
           holdId,
           items: [],
@@ -612,7 +713,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       const payRes = await request(checkoutApp)
         .post(`/api/v1/checkouts/${checkoutId}/payment`)
         .set('origin', 'http://localhost:5173')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({ outcome: 'succeeded' });
       expect(payRes.status).toBe(202);
 
@@ -664,12 +765,37 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(lookupRes.body.data.status).toBe('confirmed');
       expect(lookupRes.body.data.seats).toEqual(['A1', 'A2']);
 
-      // 8. Expired hold rejected in checkout
+      const [booking] = bookingsForHold;
+      const history = await request(checkoutApp)
+        .get('/api/v1/bookings/me')
+        .set('authorization', authorization)
+        .expect(200);
+      expect(history.body.data).toEqual([
+        expect.objectContaining({ id: booking.id, status: 'paid' }),
+      ]);
+
+      const detailPath = `/api/v1/bookings/${booking.id}`;
+      const otherCustomer = `Bearer ${await signUserJwt('adapter-other-customer')}`;
+      await request(checkoutApp).get(detailPath).set('authorization', otherCustomer).expect(404);
+      await request(checkoutApp).get(detailPath).set('authorization', authorization).expect(200);
+      await request(checkoutApp)
+        .post(`${detailPath}/cancel`)
+        .set('authorization', authorization)
+        .expect(200);
+      const after = await request(checkoutApp)
+        .get('/api/v1/bookings/me')
+        .set('authorization', authorization)
+        .expect(200);
+      expect(after.body.data).toEqual([
+        expect.objectContaining({ id: booking.id, status: 'cancelled' }),
+      ]);
+
+      // Expired hold rejected in checkout
       const b1 = seatsByCode.get('B1').id;
       const b2 = seatsByCode.get('B2').id;
       const hold2 = await request(checkoutApp)
         .post('/api/v1/seat-holds')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({ showtimeId: SHOWTIME_ID, seatIds: [b1, b2] });
       expect(hold2.status).toBe(201);
 
@@ -680,7 +806,7 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       const expiredCheckout = await request(checkoutApp)
         .post('/api/v1/checkouts')
         .set('origin', 'http://localhost:5173')
-        .set('x-test-user-id', userId)
+        .set('authorization', authorization)
         .send({
           holdId: hold2.body.data.holdId,
           items: [],
@@ -793,6 +919,166 @@ describeDb('seat-booking integration & concurrency (PostgreSQL)', () => {
       expect(notExpiredCleanup.expiredHoldIds).not.toContain(holdId);
       const stillPayment = await db('seat_holds').where('id', holdId).first();
       expect(stillPayment.status).toBe('payment');
+    });
+  });
+
+  describe('cancellation from booking lookup', () => {
+    const lookupPath = '/api/v1/bookings/lookup';
+    const allowedOrigin = env.CORS_ORIGINS.split(',')[0].trim();
+
+    function lookupTicket(code, headers = {}) {
+      return request(app).post(lookupPath).set(headers).send({ code }).expect(200);
+    }
+
+    async function seedLookupBooking({ userId = null, guestToken = null } = {}) {
+      const id = randomUUID();
+      const code = id.replaceAll('-', '');
+      const seat = seatsByCode.get('A1');
+      await db('bookings').insert({
+        id,
+        booking_code: code,
+        showtime_id: SHOWTIME_ID,
+        user_id: userId,
+        guest_token_hash: guestToken ? hashToken(guestToken) : null,
+        customer_name: 'Lookup Test',
+        customer_email: 'lookup@example.test',
+        customer_phone: '0901234567',
+        total_amount: seat.price,
+        status: 'paid',
+        expires_at: new Date(Date.now() + 600_000),
+      });
+      await db('booking_seats').insert({
+        booking_id: id,
+        showtime_seat_id: seat.id,
+        seat_code: seat.seat_code,
+        seat_type: seat.seat_type,
+        unit_price: seat.price,
+      });
+      return { id, code, cancelPath: `/api/v1/bookings/${id}/cancel` };
+    }
+
+    it('offers cancellation to the owner and rechecks the cutoff on POST', async () => {
+      const { id, code, cancelPath } = await seedLookupBooking({ userId: HISTORY_USER_ID });
+      const owner = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const other = `Bearer ${await signUserJwt(OTHER_HISTORY_USER_ID)}`;
+      const publicResult = await lookupTicket(code);
+      expect(publicResult.body.data).not.toHaveProperty('cancellation');
+      expect(publicResult.body.data.maskedEmail).toBe('l***@example.test');
+      expect(JSON.stringify(publicResult.body)).not.toContain(id);
+      const otherResult = await lookupTicket(code, { authorization: other });
+      expect(otherResult.body.data).not.toHaveProperty('cancellation');
+      await request(app).post(cancelPath).set('authorization', other).expect(404);
+
+      const eligible = await lookupTicket(code, { authorization: owner });
+      expect(eligible.body.data.cancellation).toEqual({ bookingId: id });
+      await db('showtimes')
+        .where({ id: SHOWTIME_ID })
+        .update({ starts_at: new Date(Date.now() - 60_000) });
+      await request(app).post(cancelPath).set('authorization', owner).expect(409);
+      const tooLate = await lookupTicket(code, { authorization: owner });
+      expect(tooLate.body.data).not.toHaveProperty('cancellation');
+    });
+
+    it('supports guest credentials and checks Origin before using the cookie', async () => {
+      const guestToken = 'g'.repeat(32);
+      const { id, code, cancelPath } = await seedLookupBooking({ guestToken });
+      const cookie = `cinema_guest=${guestToken}`;
+      const missingOwner = await lookupTicket(code, { Cookie: `cinema_guest=${'x'.repeat(32)}` });
+      expect(missingOwner.body.data).not.toHaveProperty('cancellation');
+      const headerResult = await lookupTicket(code, { 'x-guest-token': guestToken });
+      expect(headerResult.body.data.cancellation).toEqual({ bookingId: id });
+      const eligible = await lookupTicket(code, { Cookie: cookie }).expect('Cache-Control', 'no-store');
+      expect(eligible.body.data.cancellation).toEqual({ bookingId: id });
+      expect(JSON.stringify(eligible.body)).not.toContain(guestToken);
+
+      await request(app).post(cancelPath).set('Cookie', cookie).expect(403);
+      await request(app)
+        .post(cancelPath)
+        .set('Cookie', cookie)
+        .set('Origin', 'https://untrusted.example')
+        .expect(403);
+      await request(app).post(cancelPath).expect(401);
+      await request(app).post(cancelPath).set('Cookie', cookie).set('Origin', allowedOrigin).expect(200);
+      const after = await lookupTicket(code, { Cookie: cookie });
+      expect(after.body.data.status).toBe('cancelled');
+      expect(after.body.data).not.toHaveProperty('cancellation');
+      expect(await db('booking_seats').where({ booking_id: id }).first('is_active')).toEqual({
+        is_active: false,
+      });
+    });
+  });
+
+  describe('GET /api/v1/bookings/me', () => {
+    const path = '/api/v1/bookings/me';
+
+    it('returns a private page containing only the customer history DTO', async () => {
+      await insertHistoryBookings(db);
+      const authorization = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const res = await request(app).get(path).set('authorization', authorization).query({
+        page: 2,
+        pageSize: 2,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        data: [
+          {
+            id: HISTORY_BOOKING_IDS[0],
+            bookingCode: HISTORY_BOOKING_IDS[0].replaceAll('-', ''),
+            status: 'paid',
+            totalAmount: 120_000,
+            createdAt: '2026-12-19T10:00:00.000Z',
+            showtime: {
+              id: SHOWTIME_ID,
+              movieTitle: expect.any(String),
+              cinemaName: expect.any(String),
+              screenName: expect.any(String),
+              startsAt: expect.any(String),
+            },
+          },
+        ],
+        meta: { page: 2, pageSize: 2, total: 3 },
+      });
+
+      const detail = await request(app)
+        .get(`/api/v1/bookings/${HISTORY_BOOKING_IDS[0]}`)
+        .set('authorization', authorization);
+      expect(detail.status).toBe(200);
+      expect(detail.body.data.id).toBe(HISTORY_BOOKING_IDS[0]);
+    });
+
+    it('returns an empty page with default pagination for a customer without bookings', async () => {
+      await insertHistoryBookings(db);
+      const token = await signUserJwt('new-customer');
+      const res = await request(app).get(path).set('authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({ data: [], meta: { page: 1, pageSize: 20, total: 0 } });
+    });
+
+    it('requires valid customer authentication', async () => {
+      expect((await request(app).get(path)).status).toBe(401);
+      expect((await request(app).get(path).set('authorization', 'Bearer invalid')).status).toBe(401);
+
+      const token = await signAccessToken({ id: 'history-admin', role: 'admin' });
+      expect((await request(app).get(path).set('authorization', `Bearer ${token}`)).status).toBe(403);
+    });
+
+    it('rejects invalid pagination and a client-supplied owner', async () => {
+      const authorization = `Bearer ${await signUserJwt(HISTORY_USER_ID)}`;
+      const oversizedPage = await request(app)
+        .get(path)
+        .set('authorization', authorization)
+        .query({ pageSize: 101 });
+      expect(oversizedPage.status).toBe(422);
+
+      const suppliedOwner = await request(app)
+        .get(path)
+        .set('authorization', authorization)
+        .query({ userId: OTHER_HISTORY_USER_ID });
+      expect(suppliedOwner.status).toBe(422);
     });
   });
 });

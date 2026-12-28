@@ -203,45 +203,68 @@ export function createReportsRepository(db = defaultDb) {
 
   return {
     async getAggregatedReport(filters) {
-      // Checks whether Part 4 booking/showtime tables are migrated yet.
-      // Once Part 4 pushes migrations (bookings, booking_seats, showtimes, movies, cinemas, rooms),
-      // this queries live PostgreSQL data automatically; otherwise falls back cleanly to sample contract data.
       try {
-        const hasBookings = await db.schema.hasTable('bookings');
-        const hasShowtimes = await db.schema.hasTable('showtimes');
-        if (!hasBookings || !hasShowtimes) {
+        const [hasBookings, hasShowtimes, hasCinemas, hasMovies, hasRooms] = await Promise.all([
+          db.schema.hasTable('bookings'),
+          db.schema.hasTable('showtimes'),
+          db.schema.hasTable('cinemas'),
+          db.schema.hasTable('movies'),
+          db.schema.hasTable('rooms'),
+        ]);
+        if (!hasBookings || !hasShowtimes || !hasCinemas || !hasMovies || !hasRooms) {
           return fallback.getAggregatedReport(filters);
         }
 
-        const query = db('bookings as b')
-          .join('showtimes as s', 'b.showtime_id', 's.id')
-          .join('movies as m', 's.movie_id', 'm.id')
-          .join('rooms as r', 's.room_id', 'r.id')
-          .join('cinemas as c', 'r.cinema_id', 'c.id')
-          .where('b.status', 'paid');
+        const seatCountsSub = db('showtime_seats')
+          .select('showtime_id')
+          .count({ total_seats: '*' })
+          .where('is_blocked', false)
+          .groupBy('showtime_id')
+          .as('sc');
+
+        const bookingSeatCountsSub = db('booking_seats')
+          .select('booking_id')
+          .count({ seat_count: '*' })
+          .where('is_active', true)
+          .groupBy('booking_id')
+          .as('bsc');
+
+        const paidBookingsSub = db('bookings as b')
+          .leftJoin(bookingSeatCountsSub, 'bsc.booking_id', 'b.id')
+          .where('b.status', 'paid')
+          .select(
+            'b.showtime_id',
+            db.raw('COALESCE(SUM(b.total_amount), 0)::int as revenue'),
+            db.raw('COALESCE(SUM(bsc.seat_count), 0)::int as tickets_sold'),
+            db.raw('COUNT(b.id)::int as bookings_count')
+          )
+          .groupBy('b.showtime_id')
+          .as('pb');
+
+        const query = db('showtimes as s')
+          .leftJoin('movies as m', 's.movie_id', 'm.id')
+          .leftJoin('rooms as r', 's.room_id', 'r.id')
+          .leftJoin('cinemas as c', 'r.cinema_id', 'c.id')
+          .leftJoin(seatCountsSub, 'sc.showtime_id', 's.id')
+          .leftJoin(paidBookingsSub, 'pb.showtime_id', 's.id')
+          .whereNot('s.status', 'cancelled');
 
         if (filters.from) query.where('s.starts_at', '>=', `${filters.from}T00:00:00+07:00`);
         if (filters.to) query.where('s.starts_at', '<=', `${filters.to}T23:59:59+07:00`);
         if (filters.cinemaId) query.where('c.id', filters.cinemaId);
         if (filters.movieId) query.where('m.id', filters.movieId);
 
-        const rows = await query
-          .select(
-            db.raw("TO_CHAR(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') as date"),
-            'c.id as cinemaId',
-            'c.name as cinemaName',
-            'm.id as movieId',
-            'm.title as movieTitle',
-            db.raw('COALESCE(SUM(b.total_amount), 0)::int as revenue'),
-            db.raw(
-              'COALESCE(SUM((SELECT COUNT(*) FROM booking_seats bs WHERE bs.booking_id = b.id AND bs.is_active = true)), 0)::int as "ticketsSold"'
-            ),
-            db.raw('COUNT(b.id)::int as "bookingsCount"'),
-            db.raw(
-              'COALESCE((SELECT COUNT(*) FROM room_seats rs WHERE rs.room_id = r.id AND rs.is_blocked = false), 0)::int as "totalSeats"'
-            )
-          )
-          .groupBy('date', 'c.id', 'c.name', 'm.id', 'm.title', 'r.id');
+        const rows = await query.select(
+          db.raw("TO_CHAR(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') as date"),
+          db.raw('COALESCE(c.id::text, s.cinema_name) as "cinemaId"'),
+          db.raw('COALESCE(c.name, s.cinema_name) as "cinemaName"'),
+          db.raw('COALESCE(m.id::text, s.movie_title) as "movieId"'),
+          db.raw('COALESCE(m.title, s.movie_title) as "movieTitle"'),
+          db.raw('COALESCE(pb.revenue, 0)::int as revenue'),
+          db.raw('COALESCE(pb.tickets_sold, 0)::int as "ticketsSold"'),
+          db.raw('COALESCE(pb.bookings_count, 0)::int as "bookingsCount"'),
+          db.raw('COALESCE(sc.total_seats, 0)::int as "totalSeats"')
+        );
 
         return {
           ...aggregateRecords(rows, filters),

@@ -32,6 +32,11 @@ import {
 } from './modules/showtimes/showtimes.routes.js';
 import { createPricingRepository } from './modules/pricing/pricing.repository.js';
 import { createAdminPricingRouter } from './modules/pricing/pricing.routes.js';
+import { createAdminBookingsRepository } from './modules/admin-bookings/admin-bookings.repository.js';
+import { createAdminBookingsRouter } from './modules/admin-bookings/admin-bookings.routes.js';
+import { createAssistantRepository } from './modules/assistant/assistant.repository.js';
+import { createAssistantRouter } from './modules/assistant/assistant.routes.js';
+import { createGeminiClient } from './modules/assistant/assistant.service.js';
 import { mountCheckout, mountPaymentWebhook } from './modules/checkout-routes.js';
 import { mountConcessions } from './modules/concessions.js';
 import { createReportsRepository } from './modules/reports/reports.repository.js';
@@ -56,6 +61,7 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'req.headers["x-guest-token"]',
       'req.headers["x-api-key"]',
       'req.headers["x-webhook-signature"]',
       'res.headers["set-cookie"]',
@@ -101,6 +107,10 @@ export function createApp({
   roomsRepo = createRoomsRepository(db),
   showtimesRepo = createShowtimesRepository(db),
   pricingRepo = createPricingRepository(db),
+  adminBookingsRepo = createAdminBookingsRepository(db),
+  assistantRepo = createAssistantRepository(db),
+  geminiClient = createGeminiClient({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }),
+  assistantRateLimitMax = 20,
   notify = null,
   notificationClient = createNotificationClient({ sendRequest: notify, logger }),
   dbHealthCheck = async () => {
@@ -118,6 +128,7 @@ export function createApp({
     booking ??
     createSeatBookingCheckoutAdapter(db, {
       paymentTtlSeconds: env.BOOKING_PAYMENT_TTL_SECONDS,
+      bookingCancelCutoffMinutes: env.BOOKING_CANCEL_CUTOFF_MINUTES,
     });
 
   app.set('trust proxy', env.TRUST_PROXY ?? 1);
@@ -232,6 +243,11 @@ export function createApp({
   app.use('/api/v1/showtimes', createPublicShowtimesRouter({ showtimesRepo }));
   app.use('/api/v1/admin/showtimes', createAdminShowtimesRouter({ showtimesRepo }));
   app.use('/api/v1/admin/pricing', createAdminPricingRouter({ pricingRepo }));
+  app.use('/api/v1/admin/bookings', createAdminBookingsRouter({ adminBookingsRepo }));
+  app.use(
+    '/api/v1/assistant',
+    createAssistantRouter({ assistantRepo, geminiClient, logger, assistantRateLimitMax })
+  );
 
   mountConcessions(app, { db, identity });
   mountCheckout(app, {
@@ -242,7 +258,7 @@ export function createApp({
     allowedOrigins,
     demo,
   });
-  mountSeatBooking(app, { db, env, secureCookies, holdRateLimitMax });
+  mountSeatBooking(app, { db, env, secureCookies, holdRateLimitMax, allowedOrigins });
 
   if (typeof extraRoutes === 'function') {
     extraRoutes(app);

@@ -6,6 +6,11 @@ export function hashToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+export function isOwnerMatch(row, { userId, token, tokenHashColumn }) {
+  if (userId && row.user_id === userId) return true;
+  return Boolean(!row.user_id && token && row[tokenHashColumn] === hashToken(token));
+}
+
 export function hashClientIp(ip, secret) {
   return createHmac('sha256', secret)
     .update(ip || 'unknown')

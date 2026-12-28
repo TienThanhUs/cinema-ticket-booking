@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="Mai">
+  <rect width="400" height="600" fill="#18181B"/>
+  <rect x="20" y="20" width="360" height="560" fill="none" stroke="#FDE047" stroke-width="3"/>
+  <rect x="32" y="32" width="100" height="34" fill="#FDE047"/>
+  <text x="82" y="55" text-anchor="middle" fill="#111111" font-family="system-ui, sans-serif" font-size="14" font-weight="900" letter-spacing="2">T18 · 2D</text>
+  <path d="M90 310 Q200 130 310 310 Z" fill="#F43F5E" opacity="0.9"/>
+  <circle cx="200" cy="215" r="46" fill="#FDE047"/>
+  <text x="200" y="405" text-anchor="middle" fill="#FFFFFF" font-family="Georgia, serif" font-size="68" font-weight="800" letter-spacing="8">MAI</text>
+  <line x1="90" y1="440" x2="310" y2="440" stroke="#FDE047" stroke-width="3"/>
+  <text x="200" y="485" text-anchor="middle" fill="#E4E4E7" font-family="system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="3">TÌNH CẢM · CHÍNH KỊCH</text>
+  <text x="200" y="540" text-anchor="middle" fill="#A1A1AA" font-family="system-ui, sans-serif" font-size="12" letter-spacing="2">PHIM VIỆT NAM · 131 PHÚT</text>
+</svg>

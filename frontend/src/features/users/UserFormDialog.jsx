@@ -15,7 +15,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 
-export default function UserFormDialog({ open, onOpenChange, user = null, onSubmitUser }) {
+export default function UserFormDialog({
+  open,
+  onOpenChange,
+  user = null,
+  cinemas = [],
+  onSubmitUser,
+}) {
   const isEdit = Boolean(user);
 
   const {
@@ -194,13 +200,28 @@ export default function UserFormDialog({ open, onOpenChange, user = null, onSubm
 
         {needsCinema && (
           <div className="space-y-1.5">
-            <Label htmlFor="user-cinema-id">Mã cụm rạp (UUID)</Label>
-            <Input
-              id="user-cinema-id"
-              placeholder="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-              aria-invalid={Boolean(errors.cinemaId)}
-              {...register('cinemaId')}
-            />
+            <Label htmlFor="user-cinema-id">Cụm rạp phụ trách</Label>
+            {cinemas.length > 0 ? (
+              <Select
+                id="user-cinema-id"
+                aria-invalid={Boolean(errors.cinemaId)}
+                {...register('cinemaId')}
+              >
+                <option value="">-- Chọn cụm rạp --</option>
+                {cinemas.map((cinema) => (
+                  <option key={cinema.id} value={cinema.id}>
+                    {cinema.name} ({cinema.city})
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                id="user-cinema-id"
+                placeholder="22222222-2222-4222-8222-222222222401"
+                aria-invalid={Boolean(errors.cinemaId)}
+                {...register('cinemaId')}
+              />
+            )}
             {errors.cinemaId && (
               <p role="alert" className="text-xs font-medium text-destructive">
                 {errors.cinemaId.message}

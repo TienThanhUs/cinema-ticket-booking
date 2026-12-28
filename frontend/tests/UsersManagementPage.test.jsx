@@ -59,6 +59,21 @@ describe('UsersManagementPage component', () => {
 
   it('renders user table and requires confirmation dialog before locking an account', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).includes('/api/v1/admin/cinemas')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+                name: 'CGV Vincom Đồng Khởi',
+                city: 'TP.HCM',
+              },
+            ],
+            meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
       if (init?.method === 'PATCH') {
         return new Response(JSON.stringify({ data: { ...MOCK_USERS[1], isActive: false } }), {
           status: 200,

@@ -44,6 +44,11 @@ const envSchema = z.object({
   BOOKING_CANCEL_CUTOFF_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
   IP_HASH_SECRET: z.string().min(16).default('dev-placeholder-ip-hash-secret'),
   SEAT_HOLD_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  GEMINI_API_KEY: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(1).optional()
+  ),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

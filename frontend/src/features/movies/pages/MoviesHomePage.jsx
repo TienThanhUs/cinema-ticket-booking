@@ -23,7 +23,6 @@ function MovieCard({ movie }) {
     <Link
       to={`/movies/${movie.id}`}
       className="group block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
-      aria-label={`Xem chi tiết phim ${movie.title}`}
     >
       <article className="h-full">
         <div className="relative aspect-[2/3] overflow-hidden bg-muted">
@@ -73,6 +72,7 @@ export default function MoviesHomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [selectedGenre, setSelectedGenre] = useState('');
   const [page, setPage] = useState(1);
   const [catalogScope, setCatalogScope] = useState('showing');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -83,6 +83,12 @@ export default function MoviesHomePage() {
     return () => window.clearTimeout(timeout);
   }, [search]);
 
+  const genresQuery = useQuery({
+    queryKey: ['public-genres'],
+    queryFn: ({ signal }) => apiFetch('/api/v1/genres?pageSize=20', { signal }),
+    staleTime: 5 * 60_000,
+  });
+
   const params = useMemo(() => {
     const query = new URLSearchParams({
       page: String(page),
@@ -92,13 +98,16 @@ export default function MoviesHomePage() {
     });
     if (catalogScope === 'showing') query.set('nowShowing', 'true');
     if (debouncedSearch) query.set('q', debouncedSearch);
+    if (selectedGenre) query.set('genreId', selectedGenre);
     return query.toString();
-  }, [page, debouncedSearch, catalogScope]);
+  }, [page, debouncedSearch, catalogScope, selectedGenre]);
 
   const moviesQuery = useQuery({
-    queryKey: ['public-movies', catalogScope, page, debouncedSearch],
+    queryKey: ['public-movies', catalogScope, page, debouncedSearch, selectedGenre],
     queryFn: ({ signal }) => apiFetch(`/api/v1/movies?${params}`, { signal }),
   });
+
+  const genres = genresQuery.data?.data ?? [];
 
   const movies = moviesQuery.data?.data ?? [];
   const meta = moviesQuery.data?.meta ?? { page, pageSize: PAGE_SIZE, total: 0, totalPages: 1 };
@@ -150,6 +159,14 @@ export default function MoviesHomePage() {
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
           Tìm bộ phim bạn muốn xem và chọn suất chiếu phù hợp.
         </p>
+        {import.meta.env.VITE_CHECKOUT_DEMO === 'true' && (
+          <Link
+            to="/demo/checkout"
+            className="mt-5 inline-flex min-h-11 items-center border border-white px-4 py-2 text-sm font-bold text-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Thử demo đặt vé
+          </Link>
+        )}
 
         <form className="relative mt-7 max-w-2xl" role="search" onSubmit={submitSearch}>
           <label className="sr-only" htmlFor="movie-search">
@@ -198,9 +215,57 @@ export default function MoviesHomePage() {
                 </button>
               )}
             </div>
-            <Button type="submit" variant="invert" className="min-h-12 px-5">
+            <Button
+              type="submit"
+              className="min-h-12 bg-[#E11D48] px-6 font-bold text-white hover:bg-[#BE123C]"
+            >
               Tìm phim
             </Button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {genres.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedGenre('');
+                    setPage(1);
+                  }}
+                  className={`min-h-9 border px-3 text-xs font-bold transition-colors ${
+                    !selectedGenre
+                      ? 'border-white bg-white text-black'
+                      : 'border-white/30 bg-transparent text-neutral-300 hover:border-white hover:text-white'
+                  }`}
+                >
+                  Tất cả
+                </button>
+                {genres.map((genre) => (
+                  <button
+                    key={genre.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGenre((curr) => (curr === genre.id ? '' : genre.id));
+                      setPage(1);
+                    }}
+                    className={`min-h-9 border px-3 text-xs font-bold transition-colors ${
+                      selectedGenre === genre.id
+                        ? 'border-[#E11D48] bg-[#E11D48] text-white'
+                        : 'border-white/30 bg-transparent text-neutral-300 hover:border-white hover:text-white'
+                    }`}
+                  >
+                    {genre.name}
+                  </button>
+                ))}
+              </>
+            )}
+            <Link
+              to="/showtimes"
+              className="ml-auto inline-flex min-h-9 items-center gap-1 border border-white/40 px-3 text-xs font-bold text-white hover:bg-white hover:text-black"
+            >
+              Xem lịch chiếu đầy đủ
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
 
           {searchFocused && Boolean(debouncedSearch) && (

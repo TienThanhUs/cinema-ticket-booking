@@ -1,6 +1,8 @@
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
+  bookingHistoryDto,
+  bookingHistoryQuery,
   cancelBookingInput,
   checkinInput,
   checkinResultDto,
@@ -12,13 +14,14 @@ import { extractOptionalUser, hashClientIp } from '../../middlewares/seatBooking
 import { authenticate } from '../../middlewares/authenticate.js';
 import { authorize, scopeToCinema } from '../../middlewares/authorize.js';
 import { requireServiceApiKey } from '../../middlewares/serviceAuth.js';
-import { setGuestSession } from '../checkout-routes.js';
+import { getGuestSession, setGuestSession } from '../checkout-routes.js';
 import {
   cancelBooking,
   confirmPayment,
   createBooking,
   createSeatHold,
   getBookingById,
+  getBookingHistory,
   getSeatMap,
   releaseSeatHold,
 } from './service.js';
@@ -36,6 +39,7 @@ export function mountSeatBooking(
     serviceAuthMiddleware,
     secureCookies = env.SECURE_COOKIES,
     holdRateLimitMax = env.SEAT_HOLD_RATE_LIMIT_MAX,
+    allowedOrigins = [],
   }
 ) {
   const config = {
@@ -151,6 +155,22 @@ export function mountSeatBooking(
     }
   });
 
+  app.get(
+    '/api/v1/bookings/me',
+    authenticate,
+    authorize('customer'),
+    async (req, res, next) => {
+      try {
+        const { page, pageSize } = validated(bookingHistoryQuery, req.query);
+        const result = await getBookingHistory(db, { userId: req.user.id, page, pageSize });
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).json(bookingHistoryDto.parse(result));
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
   app.get('/api/v1/bookings/:id', optionalUser, async (req, res, next) => {
     try {
       const { id } = validated(bookingParamSchema, req.params);
@@ -171,14 +191,21 @@ export function mountSeatBooking(
     try {
       const { id } = validated(bookingParamSchema, req.params);
       const body = validated(cancelBookingInput, req.body ?? {});
-      const guestToken = req.get('x-guest-token') || undefined;
+      const userId = req.seatBookingUser?.id ?? null;
+      const headerToken = req.get('x-guest-token');
+      const sessionToken = headerToken ? undefined : getGuestSession(req, res);
+      const trustedOrigin = allowedOrigins.includes(req.get('origin'));
+      if (sessionToken && !trustedOrigin && !userId) {
+        throw new HttpError(403, 'Nguồn yêu cầu không hợp lệ');
+      }
       const data = await cancelBooking(db, {
         bookingId: id,
-        userId: req.seatBookingUser?.id ?? null,
-        guestToken,
+        userId,
+        guestToken: headerToken || (trustedOrigin ? sessionToken : undefined),
         reason: body.reason,
         config,
       });
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({ data });
     } catch (err) {
       return next(err);

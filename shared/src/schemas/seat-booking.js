@@ -104,6 +104,27 @@ export const bookingDto = z.object({
   seats: z.array(bookingSeatDto),
 });
 
+export const bookingHistoryQuery = z.strictObject({
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const bookingHistoryItemDto = bookingDto
+  .pick({ id: true, bookingCode: true, status: true, totalAmount: true })
+  .extend({
+    createdAt: dateTime,
+    showtime: showtimeSummaryDto.omit({ status: true }),
+  });
+
+export const bookingHistoryDto = z.object({
+  data: z.array(bookingHistoryItemDto),
+  meta: z.object({
+    page: z.number().int().min(1).max(100_000),
+    pageSize: z.number().int().min(1).max(100),
+    total: z.number().int().nonnegative(),
+  }),
+});
+
 export const cancelBookingResultDto = z.object({
   id: uuid,
   bookingCode,

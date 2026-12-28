@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="Lật Mặt 7: Một Điều Ước">
+  <rect width="400" height="600" fill="#0F172A"/>
+  <rect x="20" y="20" width="360" height="560" fill="none" stroke="#38BDF8" stroke-width="3"/>
+  <rect x="32" y="32" width="100" height="34" fill="#38BDF8"/>
+  <text x="82" y="55" text-anchor="middle" fill="#0F172A" font-family="system-ui, sans-serif" font-size="14" font-weight="900" letter-spacing="2">K · 2D</text>
+  <rect x="115" y="140" width="170" height="170" fill="none" stroke="#F8FAFC" stroke-width="4" transform="rotate(8 200 225)"/>
+  <text x="200" y="255" text-anchor="middle" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="96" font-weight="900">7</text>
+  <text x="200" y="395" text-anchor="middle" fill="#F8FAFC" font-family="system-ui, sans-serif" font-size="38" font-weight="900" letter-spacing="2">LẬT MẶT 7</text>
+  <text x="200" y="438" text-anchor="middle" fill="#BAE6FD" font-family="system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="2">MỘT ĐIỀU ƯỚC</text>
+  <line x1="80" y1="470" x2="320" y2="470" stroke="#38BDF8" stroke-width="3"/>
+  <text x="200" y="508" text-anchor="middle" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="13" font-weight="600" letter-spacing="3">GIA ĐÌNH · CHÍNH KỊCH</text>
+  <text x="200" y="544" text-anchor="middle" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="12" letter-spacing="2">138 PHÚT · TIẾNG VIỆT</text>
+</svg>

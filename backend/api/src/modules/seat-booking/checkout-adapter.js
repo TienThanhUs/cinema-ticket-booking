@@ -1,17 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError } from '@cinema/shared/server/http';
-import { hashToken } from '../../middlewares/seatBookingAuth.js';
+import { isOwnerMatch } from '../../middlewares/seatBookingAuth.js';
 import {
   expireStaleForSeats,
   findShowtimeById,
   lockShowtimeSeats,
 } from './repository.js';
-import { calculateBookingTotal, generateBookingCode } from './rules.js';
+import { calculateBookingTotal, canCancelBooking, generateBookingCode } from './rules.js';
 
 function isHoldOwner(hold, { userId, guestToken }) {
-  if (userId && hold.user_id === userId) return true;
-  if (!hold.user_id && guestToken && hold.hold_token_hash === hashToken(guestToken)) return true;
-  return false;
+  return isOwnerMatch(hold, { userId, token: guestToken, tokenHashColumn: 'hold_token_hash' });
 }
 
 const LOOKUP_STATUS_BY_BOOKING_STATUS = new Map([
@@ -31,7 +29,10 @@ export function getBookingLookupStatus(booking, now = new Date()) {
   return lookupStatus;
 }
 
-export function createSeatBookingCheckoutAdapter(defaultDb, { paymentTtlSeconds = 900 } = {}) {
+export function createSeatBookingCheckoutAdapter(
+  defaultDb,
+  { paymentTtlSeconds = 900, bookingCancelCutoffMinutes = 60 } = {}
+) {
   return {
     async inspectHold(trxOrDb = defaultDb, { holdId, userId, guestToken }) {
       const hold = await trxOrDb('seat_holds').where('id', holdId).first();
@@ -193,7 +194,7 @@ export function createSeatBookingCheckoutAdapter(defaultDb, { paymentTtlSeconds 
         });
     },
 
-    async lookup(dbOrTrx = defaultDb, { code }) {
+    async lookup(dbOrTrx = defaultDb, { code, userId, guestToken }) {
       const booking = await dbOrTrx('bookings').where('booking_code', code).first();
       if (!booking) return null;
 
@@ -206,13 +207,30 @@ export function createSeatBookingCheckoutAdapter(defaultDb, { paymentTtlSeconds 
       ]);
       if (!showtime) return null;
 
+      const now = new Date();
+      const status = getBookingLookupStatus(booking, now);
+      const ownsBooking = isOwnerMatch(booking, {
+        userId,
+        token: guestToken,
+        tokenHashColumn: 'guest_token_hash',
+      });
+      const canCancel =
+        ownsBooking &&
+        status !== 'expired' &&
+        canCancelBooking({
+          status: booking.status,
+          startsAt: showtime.starts_at,
+          cutoffMinutes: bookingCancelCutoffMinutes,
+          now,
+        }).allowed;
       return {
         movieTitle: showtime.movie_title,
         cinemaName: showtime.cinema_name,
         startsAt: new Date(showtime.starts_at).toISOString(),
         seats: seats.map((s) => s.seat_code),
-        status: getBookingLookupStatus(booking),
+        status,
         email: booking.customer_email,
+        cancellation: canCancel ? { bookingId: booking.id } : undefined,
       };
     },
   };

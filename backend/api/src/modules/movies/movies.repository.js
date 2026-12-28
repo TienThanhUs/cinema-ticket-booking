@@ -6,6 +6,17 @@ const SORT_COLUMN_MAP = Object.freeze({
   createdAt: 'm.created_at',
 });
 
+function formatReleaseDate(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(value).slice(0, 10);
+}
+
 function toMovieDto(row, genres = []) {
   return {
     id: row.id,
@@ -15,7 +26,7 @@ function toMovieDto(row, genres = []) {
     posterUrl: row.poster_url,
     durationMinutes: row.duration_minutes,
     ageRating: row.age_rating,
-    releaseDate: row.release_date ? String(row.release_date).slice(0, 10) : null,
+    releaseDate: formatReleaseDate(row.release_date),
     language: row.language,
     status: row.status,
     genres,

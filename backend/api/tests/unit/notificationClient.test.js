@@ -30,6 +30,7 @@ describe('createNotificationClient', () => {
     expect(verifyRes).toEqual({ delivered: true, status: 202, mode: 'http' });
     expect(sendRequest).toHaveBeenCalledWith('/internal/v1/notifications/verify-email', {
       scope: 'auth:email',
+      timeoutMs: 20000,
       requestId: 'req-verify',
       body: {
         email: 'user@cinema.vn',
@@ -47,6 +48,7 @@ describe('createNotificationClient', () => {
     expect(resetRes).toEqual({ delivered: true, status: 202, mode: 'http' });
     expect(sendRequest).toHaveBeenLastCalledWith('/internal/v1/notifications/reset-password', {
       scope: 'auth:email',
+      timeoutMs: 20000,
       requestId: 'req-reset',
       body: {
         email: 'user@cinema.vn',

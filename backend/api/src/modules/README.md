@@ -22,6 +22,7 @@ Cấu hình `INTEGRATION_MODULE` trỏ tới module ESM tính từ thư mục ch
 - `booking.inspectHold(trx, { holdId, userId?, guestToken? })` trả dữ liệu theo `holdDetails` hoặc `null`. Thời hạn dùng ISO UTC. `booking.reserveForPayment(trx, { holdId, checkoutId, expiresAt, userId?, guestToken? })` phải chiếm lượt giữ hợp lệ một cách nguyên tử và trả 409 khi đã bị dùng. Giữ ghế ở trạng thái đang thanh toán cho đến khi có kết quả từ payment. Một thành công ghi trước hạn có thể đến API sau hạn.
 - `booking.confirm(trx, { holdId, checkoutId, attemptId, userId, contact, hold, items, total })` tạo đúng một đơn cho checkout và trả mã đặt chỗ ngẫu nhiên tối thiểu 128 bit, mã hóa base64url. `booking.release(trx, { holdId, checkoutId, status })` giải phóng lượt giữ sau thất bại hoặc hết hạn. Các thao tác dùng transaction được truyền vào để kết quả webhook và đơn được chốt cùng nhau.
 - `booking.lookup(db, { code })` trả trường theo `bookingView` kèm `email` tùy chọn. API chọn trường cho phép và che email trước khi gửi cho khách. Module đặt chỗ tiếp tục sở hữu hủy vé và hoàn tiền.
+- Tra cứu chỉ trả `cancellation.bookingId` cho chủ đơn còn đủ điều kiện hủy. `POST /api/v1/bookings/:id/cancel` kiểm tra lại quyền sở hữu và thời hạn. Nếu dùng cookie `cinema_guest`, yêu cầu phải có `Origin` được phép.
 - Khi thành công, worker gửi `ticketEvent` qua endpoint nội bộ của notification. Xem [hợp đồng nhận vé](../../../notification/README.md).
 
 ## Kiểm thử

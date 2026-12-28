@@ -33,6 +33,8 @@ const { registerCinemaOpenApi } = await import('../modules/cinemas/openapi.js');
 const { registerRoomOpenApi } = await import('../modules/rooms/openapi.js');
 const { registerShowtimeOpenApi } = await import('../modules/showtimes/openapi.js');
 const { registerPricingOpenApi } = await import('../modules/pricing/openapi.js');
+const { registerAdminBookingsOpenApi } = await import('../modules/admin-bookings/openapi.js');
+const { registerAssistantOpenApi } = await import('../modules/assistant/openapi.js');
 const registry = new OpenAPIRegistry();
 registerCheckoutOpenApi(registry);
 registerSeatBookingOpenApi(registry);
@@ -41,6 +43,8 @@ registerCinemaOpenApi(registry);
 registerRoomOpenApi(registry);
 registerShowtimeOpenApi(registry);
 registerPricingOpenApi(registry);
+registerAdminBookingsOpenApi(registry);
+registerAssistantOpenApi(registry);
 
 registry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',

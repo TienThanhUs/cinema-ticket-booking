@@ -11,7 +11,6 @@ import {
 
 const CustomerLayout = lazy(() => import('@/layouts/CustomerLayout'));
 const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
-const PlaceholderPage = lazy(() => import('@/PlaceholderPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
@@ -32,6 +31,7 @@ const BookingLookupPage = lazy(() =>
 );
 
 const SeatSelectionPage = lazy(() => import('@/features/seat-booking/SeatSelectionPage'));
+const PublicShowtimesPage = lazy(() => import('@/features/showtimes/pages/PublicShowtimesPage'));
 const BookingDetailPage = lazy(() => import('@/features/seat-booking/BookingDetailPage'));
 
 const UsersManagementPage = lazy(() => import('@/features/users/pages/UsersManagementPage'));
@@ -47,6 +47,9 @@ const CinemasManagementPage = lazy(() => import('@/features/cinemas/pages/Cinema
 const RoomsManagementPage = lazy(() => import('@/features/rooms/pages/RoomsManagementPage'));
 const ShowtimesManagementPage = lazy(
   () => import('@/features/showtimes/pages/ShowtimesManagementPage')
+);
+const BookingsManagementPage = lazy(
+  () => import('@/features/bookings/pages/BookingsManagementPage')
 );
 const PricingManagementPage = lazy(() => import('@/features/pricing/pages/PricingManagementPage'));
 
@@ -99,25 +102,11 @@ const router = createBrowserRouter([
       },
       {
         path: 'showtimes',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Lịch chiếu theo rạp"
-            description="Lọc suất chiếu theo cụm rạp, ngày, định dạng 2D/3D/IMAX và khung giờ (Phần 2)."
-          />
-        ),
+        element: withSuspense(<PublicShowtimesPage />),
       },
       {
         path: 'movies/:id',
         element: withSuspense(<MovieDetailPage />),
-      },
-      {
-        path: 'booking/:showtimeId',
-        element: withSuspense(
-          <PlaceholderPage
-            title="Chọn ghế & Đặt vé"
-            description="Sơ đồ ghế trực quan, giữ ghế và chọn bắp nước (Phần 3 & 4)."
-          />
-        ),
       },
       {
         path: 'tickets/lookup',
@@ -165,7 +154,7 @@ const router = createBrowserRouter([
           },
           {
             path: 'bookings',
-            element: withSuspense(<PlaceholderPage title="Quản lý đặt chỗ" />),
+            element: withSuspense(<BookingsManagementPage />),
           },
         ],
       },
@@ -176,7 +165,6 @@ const router = createBrowserRouter([
       {
         element: <RequireRole allowedRoles={['admin']} />,
         children: [
-          { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'users', element: withSuspense(<UsersManagementPage />) },
           { path: 'concessions', element: withSuspense(<ConcessionsAdminPage />) },
           { path: 'movies', element: withSuspense(<MoviesManagementPage />) },

@@ -79,10 +79,28 @@ const sampleSeatMapResponse = {
   },
 };
 
-function renderRoute(initialEntry, path, element) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+const sampleBooking = {
+  id: BOOKING_ID,
+  bookingCode: 'aB3dEf9_GhIjKlMnOpQrSt',
+  status: 'pending',
+  showtimeId: SHOWTIME_ID,
+  showtime: sampleSeatMapResponse.data.showtime,
+  totalAmount: 75000,
+  expiresAt: '2026-12-31T12:00:00.000Z',
+  paidAt: null,
+  cancelledAt: null,
+  customerName: 'Nguyễn Văn A',
+  customerEmail: 'a@example.com',
+  customerPhone: '0901234567',
+  seats: [{ seatCode: 'A1', seatType: 'standard', unitPrice: 75000 }],
+};
+
+function renderRoute(
+  initialEntry,
+  path,
+  element,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
@@ -118,7 +136,7 @@ describe('SeatMap & SeatSelectionPage', () => {
     const a2 = screen.getByRole('gridcell', { name: /Ghế A2, Ghế thường, .*Đang giữ/ });
     const e1 = screen.getByRole('gridcell', { name: /Ghế E1, Ghế VIP, .*Đã đặt/ });
 
-    expect(a1).toHaveAttribute('aria-pressed', 'true');
+    expect(a1).toHaveAttribute('aria-selected', 'true');
     expect(a2).toBeDisabled();
     expect(e1).toBeDisabled();
 
@@ -168,7 +186,7 @@ describe('SeatMap & SeatSelectionPage', () => {
     expect(screen.queryByText(/Thời gian giữ ghế:/)).not.toBeInTheDocument();
 
     fireEvent.click(hPair);
-    expect(hPair).toHaveAttribute('aria-pressed', 'true');
+    expect(hPair).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByText(/Thời gian giữ ghế:/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0]);
@@ -177,7 +195,7 @@ describe('SeatMap & SeatSelectionPage', () => {
 
     // Deselect couple pair -> shows unsaved changes notice while hold is active
     fireEvent.click(hPair);
-    expect(hPair).toHaveAttribute('aria-pressed', 'false');
+    expect(hPair).toHaveAttribute('aria-selected', 'false');
     expect(screen.getAllByText(/Lựa chọn ghế đã thay đổi/).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -257,10 +275,7 @@ describe('SeatMap & SeatSelectionPage', () => {
         return Response.json(sampleSeatMapResponse, { status: 200 });
       }
       if (url.endsWith('/api/v1/seat-holds') && init?.method === 'POST') {
-        return Response.json(
-          { title: 'Ghế A1 hiện không khả dụng', status: 409 },
-          { status: 409 }
-        );
+        return Response.json({ title: 'Ghế A1 hiện không khả dụng', status: 409 }, { status: 409 });
       }
       return Response.json({ title: 'Not Found' }, { status: 404 });
     });
@@ -277,62 +292,80 @@ describe('SeatMap & SeatSelectionPage', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0]);
 
     expect(
-      await screen.findByText('Ghế bạn chọn vừa có người khác giữ hoặc đặt. Sơ đồ ghế đã được làm mới.')
+      await screen.findByText(
+        'Ghế bạn chọn vừa có người khác giữ hoặc đặt. Sơ đồ ghế đã được làm mới.'
+      )
     ).toBeVisible();
     await waitFor(() => expect(mapFetchCount).toBeGreaterThanOrEqual(2));
   });
 
-  it('requires confirmation dialog before cancelling a booking and disables cancel when cancelled', async () => {
+  it('updates detail and invalidates history and the seat map only after confirmation', async () => {
     setGuestToken(BOOKING_ID, 'guest-secret-token');
-    let cancelled = false;
-    const fetchMock = vi.fn(async (url, init) => {
-      if (url.endsWith(`/api/v1/bookings/${BOOKING_ID}`) && (!init?.method || init.method === 'GET')) {
-        return Response.json({
+    const cancelledAt = '2026-12-22T09:00:00.000Z';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: sampleBooking }))
+      .mockResolvedValueOnce(
+        Response.json({
           data: {
             id: BOOKING_ID,
-            bookingCode: 'aB3dEf9_GhIjKlMnOpQrSt',
-            status: cancelled ? 'cancelled' : 'pending',
-            showtimeId: SHOWTIME_ID,
-            showtime: sampleSeatMapResponse.data.showtime,
-            totalAmount: 75000,
-            expiresAt: new Date(Date.now() + 600_000).toISOString(),
-            paidAt: null,
-            cancelledAt: cancelled ? new Date().toISOString() : null,
-            customerName: 'Nguyễn Văn A',
-            customerEmail: 'a@example.com',
-            customerPhone: '0901234567',
-            seats: [{ seatCode: 'A1', seatType: 'standard', unitPrice: 75000 }],
-          },
-        });
-      }
-      if (url.endsWith(`/api/v1/bookings/${BOOKING_ID}/cancel`) && init?.method === 'POST') {
-        cancelled = true;
-        return Response.json({
-          data: {
-            id: BOOKING_ID,
-            bookingCode: 'aB3dEf9_GhIjKlMnOpQrSt',
+            bookingCode: sampleBooking.bookingCode,
             status: 'cancelled',
-            cancelledAt: new Date().toISOString(),
+            cancelledAt,
           },
-        });
-      }
-      return Response.json({ title: 'Not Found' }, { status: 404 });
-    });
+        })
+      );
     vi.stubGlobal('fetch', fetchMock);
 
-    renderRoute(`/bookings/${BOOKING_ID}`, '/bookings/:id', <BookingDetailPage />);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const historyKey = ['booking-history', 'customer-a', 1];
+    const seatMapKey = ['seat-map', SHOWTIME_ID];
+    client.setQueryData(historyKey, { data: [sampleBooking] });
+    client.setQueryData(seatMapKey, sampleSeatMapResponse.data);
+    renderRoute(`/bookings/${BOOKING_ID}`, '/bookings/:id', <BookingDetailPage />, client);
 
-    expect(await screen.findByText('aB3dEf9_GhIjKlMnOpQrSt')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy đặt chỗ' }));
-    expect(screen.getByRole('dialog')).toBeVisible();
+    const cancelButton = await screen.findByRole('button', { name: 'Hủy đặt chỗ' });
+    fireEvent.click(cancelButton);
+    expect(screen.getByRole('dialog', { name: 'Xác nhận hủy đặt chỗ' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Giữ lại vé' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(cancelButton);
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
-    expect(
-      await screen.findByText('Đã hủy đơn đặt chỗ và nhả ghế thành công.')
-    ).toBeVisible();
+    expect(await screen.findByText('Đã hủy đơn đặt chỗ và nhả ghế thành công.')).toBeVisible();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Hủy đặt chỗ' })).toBeDisabled();
     });
     expect(screen.getByText('Đơn đặt chỗ này đã được hủy trước đó.')).toBeVisible();
+    expect(client.getQueryData(['booking', BOOKING_ID])).toMatchObject({
+      status: 'cancelled',
+      cancelledAt,
+    });
+    expect(client.getQueryState(historyKey).isInvalidated).toBe(true);
+    expect(client.getQueryState(seatMapKey).isInvalidated).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [cancelUrl, options] = fetchMock.mock.calls[1];
+    expect(cancelUrl).toBe(`/api/v1/bookings/${BOOKING_ID}/cancel`);
+    expect(options.method).toBe('POST');
+    expect(options.headers.get('x-guest-token')).toBe('guest-secret-token');
+  });
+
+  it('reports the server cancellation cutoff and leaves the booking status unchanged', async () => {
+    const detail = 'Chỉ có thể hủy vé trước giờ chiếu tối thiểu 60 phút';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: sampleBooking }))
+      .mockResolvedValueOnce(Response.json({ detail }, { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderRoute(`/bookings/${BOOKING_ID}`, '/bookings/:id', <BookingDetailPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Hủy đặt chỗ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Chờ thanh toán')).toBeVisible();
+    expect(screen.queryByText('Đã hủy')).not.toBeInTheDocument();
   });
 });
