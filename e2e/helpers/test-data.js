@@ -139,6 +139,7 @@ export const test = authTest.extend({
         format = 'imax',
         startsAt = nextShowtimeSlot().startsAt,
         namespaceSuffix = '',
+        seatCount = 2,
       }
     ) {
       const identity = unique();
@@ -162,10 +163,10 @@ export const test = authTest.extend({
           cinemaId,
           name: identity.name,
           screenType: format === 'imax' ? 'imax' : 'standard',
-          seats: [1, 2].map((colNumber) => ({
-            colNumber,
+          seats: Array.from({ length: seatCount }, (_, index) => ({
+            colNumber: index + 1,
             rowLabel: 'A',
-            seatCode: `A${colNumber}`,
+            seatCode: `A${index + 1}`,
             seatType: 'standard',
           })),
         },
