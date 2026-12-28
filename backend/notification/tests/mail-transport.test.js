@@ -28,10 +28,16 @@ describe('HTTPS email transport', () => {
   it('propagates provider failures without exposing credentials or response bodies', async () => {
     const mail = createMailTransport({
       resendApiKey: 'test-key',
-      fetchImpl: vi.fn().mockResolvedValue({ ok: false, status: 403 }),
+      fetchImpl: vi
+        .fn()
+        .mockResolvedValue({
+          ok: false,
+          status: 403,
+          json: async () => ({ message: 'Domain not verified' }),
+        }),
     });
     await expect(
       mail.sendMail({ from: 'a@example.com', to: 'b@example.com', subject: 'Test' })
-    ).rejects.toMatchObject({ code: 'EMAIL_PROVIDER_403' });
+    ).rejects.toMatchObject({ code: 'EMAIL_PROVIDER_403_DOMAIN' });
   });
 });

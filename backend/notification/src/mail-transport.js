@@ -52,8 +52,21 @@ export function createMailTransport({
         signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        const message = typeof payload.message === 'string' ? payload.message.toLowerCase() : '';
+        const reason = /api.?key|authorization|bearer/.test(message)
+          ? 'API_KEY'
+          : /testing|only send|own email/.test(message)
+            ? 'TEST_RECIPIENT'
+            : /domain|verify.*sender|sender.*verif/.test(message)
+              ? 'DOMAIN'
+              : /recipient|\bto\b/.test(message)
+                ? 'RECIPIENT'
+                : /\bfrom\b|sender/.test(message)
+                  ? 'SENDER'
+                  : 'REQUEST';
         const error = new Error('Email provider rejected the request');
-        error.code = 'EMAIL_PROVIDER_' + response.status;
+        error.code = 'EMAIL_PROVIDER_' + response.status + '_' + reason;
         throw error;
       }
       return { accepted: recipients, rejected: [] };
