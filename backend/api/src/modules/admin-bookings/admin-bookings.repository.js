@@ -12,8 +12,20 @@ function toIso(value) {
   return value ? new Date(value).toISOString() : null;
 }
 
+export function resolveEffectiveBookingStatus(status, expiresAt, now = new Date()) {
+  if (status === 'pending' && expiresAt) {
+    const expiresMs = expiresAt instanceof Date ? expiresAt.getTime() : Date.parse(expiresAt);
+    const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
+    if (Number.isFinite(expiresMs) && Number.isFinite(nowMs) && expiresMs <= nowMs) {
+      return 'expired';
+    }
+  }
+  return status;
+}
+
 export function canAdminCancelBooking({
   status,
+  expiresAt = null,
   showtimeStatus,
   startsAt,
   checkedInAt,
@@ -22,7 +34,11 @@ export function canAdminCancelBooking({
   if (checkedInAt) {
     return { allowed: false, reason: 'Vé đã được soát check-in, không thể hủy' };
   }
-  if (status !== 'pending' && status !== 'paid') {
+  const effectiveStatus = resolveEffectiveBookingStatus(status, expiresAt, now);
+  if (effectiveStatus === 'expired') {
+    return { allowed: false, reason: 'Đơn đặt chỗ đã hết hạn thanh toán, không thể hủy' };
+  }
+  if (effectiveStatus !== 'pending' && effectiveStatus !== 'paid') {
     return { allowed: false, reason: 'Đơn đặt chỗ không ở trạng thái có thể hủy' };
   }
   const startsMs = startsAt instanceof Date ? startsAt.getTime() : Date.parse(startsAt);
@@ -88,12 +104,29 @@ function baseQuery(db) {
     .leftJoin('booking_checkins as bc', 'bc.booking_id', 'b.id');
 }
 
-function applyFilters(query, filters, { cinemaId } = {}) {
+function applyFilters(query, filters, { cinemaId, now = new Date() } = {}) {
   const effectiveCinemaId = cinemaId ?? filters.cinemaId;
   if (effectiveCinemaId) {
     query.where('s.cinema_id', effectiveCinemaId);
   }
-  if (filters.status) {
+  if (filters.status === 'expired') {
+    query.where((builder) =>
+      builder
+        .where('b.status', 'expired')
+        .orWhere((expiredPending) =>
+          expiredPending
+            .where('b.status', 'pending')
+            .whereNotNull('b.expires_at')
+            .where('b.expires_at', '<=', now)
+        )
+    );
+  } else if (filters.status === 'pending') {
+    query
+      .where('b.status', 'pending')
+      .where((activePending) =>
+        activePending.whereNull('b.expires_at').orWhere('b.expires_at', '>', now)
+      );
+  } else if (filters.status) {
     query.where('b.status', filters.status);
   }
   if (filters.q) {
@@ -170,11 +203,20 @@ export function createAdminBookingsRepository(db) {
     },
 
     async list(filters, { cinemaId } = {}) {
-      const query = () => applyFilters(baseQuery(db), filters, { cinemaId });
+      const now = new Date();
+      const query = () => applyFilters(baseQuery(db), filters, { cinemaId, now });
       const [{ count }] = await query().countDistinct({ count: 'b.id' });
-      const rows = await query()
-        .select(...BOOKING_COLUMNS)
-        .orderBy(SORT_COLUMNS[filters.sort] ?? SORT_COLUMNS.createdAt, filters.order)
+      const rowsQuery = query().select(...BOOKING_COLUMNS);
+      if (filters.sort === 'status') {
+        const direction = filters.order === 'asc' ? 'asc' : 'desc';
+        rowsQuery.orderByRaw(
+          `CASE WHEN b.status = 'pending' AND b.expires_at IS NOT NULL AND b.expires_at <= ? THEN 'expired' ELSE b.status END ${direction}`,
+          [now]
+        );
+      } else {
+        rowsQuery.orderBy(SORT_COLUMNS[filters.sort] ?? SORT_COLUMNS.createdAt, filters.order);
+      }
+      const rows = await rowsQuery
         .orderBy('b.id', 'desc')
         .limit(filters.pageSize)
         .offset((filters.page - 1) * filters.pageSize);
@@ -239,6 +281,7 @@ export function createAdminBookingsRepository(db) {
 
         const eligibility = canAdminCancelBooking({
           status: freshBooking.status,
+          expiresAt: freshBooking.expires_at,
           showtimeStatus: showtime?.status,
           startsAt: showtime?.starts_at,
           checkedInAt: checkin?.checked_in_at ?? null,
@@ -316,6 +359,7 @@ export function createInMemoryAdminBookingsRepository(initialBookings = []) {
     },
 
     async list(filters, { cinemaId } = {}) {
+      const now = new Date();
       const effectiveCinemaId = cinemaId ?? filters.cinemaId;
       const fromMs = filters.dateFrom ? Date.parse(`${filters.dateFrom}T00:00:00+07:00`) : null;
       const toMs = filters.dateTo
@@ -329,7 +373,8 @@ export function createInMemoryAdminBookingsRepository(initialBookings = []) {
 
       const items = [...store.values()].filter((record) => {
         if (effectiveCinemaId && record.showtime.cinemaId !== effectiveCinemaId) return false;
-        if (filters.status && record.status !== filters.status) return false;
+        const effectiveStatus = resolveEffectiveBookingStatus(record.status, record.expiresAt, now);
+        if (filters.status && effectiveStatus !== filters.status) return false;
         if (qLower) {
           const haystacks = [
             record.bookingCode,
@@ -362,7 +407,9 @@ export function createInMemoryAdminBookingsRepository(initialBookings = []) {
         } else if (filters.sort === 'startsAt') {
           cmp = Date.parse(a.showtime.startsAt) - Date.parse(b.showtime.startsAt);
         } else if (filters.sort === 'status') {
-          cmp = a.status.localeCompare(b.status);
+          cmp = resolveEffectiveBookingStatus(a.status, a.expiresAt, now).localeCompare(
+            resolveEffectiveBookingStatus(b.status, b.expiresAt, now)
+          );
         } else {
           cmp = Date.parse(a.createdAt) - Date.parse(b.createdAt);
         }
@@ -407,6 +454,7 @@ export function createInMemoryAdminBookingsRepository(initialBookings = []) {
 
       const eligibility = canAdminCancelBooking({
         status: record.status,
+        expiresAt: record.expiresAt,
         showtimeStatus: record.showtime.status,
         startsAt: record.showtime.startsAt,
         checkedInAt: record.checkedInAt,

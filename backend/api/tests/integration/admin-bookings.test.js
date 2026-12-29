@@ -464,5 +464,70 @@ describe('Admin Bookings API integration & RBAC', () => {
         now,
       }).allowed
     ).toBe(false);
+
+    expect(
+      canAdminCancelBooking({
+        status: 'pending',
+        expiresAt: past,
+        showtimeStatus: 'on_sale',
+        startsAt: future,
+        checkedInAt: null,
+        now,
+      }).allowed
+    ).toBe(false);
+  });
+
+  it('matches overdue pending bookings under status=expired and excludes them from status=pending', async () => {
+    const now = Date.now();
+    const overduePendingId = '30000000-0000-4000-8000-000000000099';
+    adminBookingsRepo._store.set(overduePendingId, {
+      id: overduePendingId,
+      bookingCode: 'OVERDUE_PEND_0000000099',
+      status: 'pending',
+      totalAmount: 120000,
+      customerName: 'Nguyễn Quá Hạn',
+      customerEmail: 'overdue@example.com',
+      customerPhone: '0909999999',
+      createdAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(now - 60 * 60 * 1000).toISOString(),
+      paidAt: null,
+      cancelledAt: null,
+      cancellationReason: null,
+      checkedInAt: null,
+      checkedInBy: null,
+      showtime: {
+        id: '40000000-0000-4000-8000-000000000001',
+        movieId: '22222222-2222-4222-8222-222222222201',
+        movieTitle: 'Đào, Phở và Piano (IMAX)',
+        cinemaId: CINEMA_A,
+        cinemaName: 'CGV Vincom Đồng Khởi',
+        screenName: 'Phòng IMAX 01',
+        format: 'imax',
+        startsAt: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+        status: 'on_sale',
+      },
+      seats: [{ seatCode: 'G1', seatType: 'standard', unitPrice: 120000, isActive: true }],
+    });
+
+    const expiredRes = await request(app)
+      .get('/api/v1/admin/bookings?status=expired')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(expiredRes.status).toBe(200);
+    expect(expiredRes.body.data.map((item) => item.id).sort()).toEqual(
+      [BOOKING_EXPIRED_B, overduePendingId].sort()
+    );
+
+    const pendingRes = await request(app)
+      .get('/api/v1/admin/bookings?status=pending')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(pendingRes.status).toBe(200);
+    expect(pendingRes.body.data.map((item) => item.id)).toEqual([BOOKING_PENDING_FUTURE_B]);
+
+    const cancelOverdueRes = await request(app)
+      .post(`/api/v1/admin/bookings/${overduePendingId}/cancel`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(cancelOverdueRes.status).toBe(409);
+    expect(cancelOverdueRes.body.detail).toContain('hết hạn');
   });
 });
